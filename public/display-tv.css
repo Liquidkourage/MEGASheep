@@ -1,4 +1,12 @@
-/* Audience /display — landscape 1080p+ video canvas. Fills the entire screen. */
+/* Audience /display — locked 1920×1080 artboard, uniformly scaled to the hardware. */
+
+:root {
+    --tv-art-w: 1920px;
+    --tv-art-h: 1080px;
+    --vw: calc(var(--tv-art-w) / 100);
+    --vh: calc(var(--tv-art-h) / 100);
+    --tv-fit: 1;
+}
 
 @property --s {
     syntax: "<number>";
@@ -46,15 +54,15 @@ html, body {
 }
 
 .display-mode {
-    --tv-pad: clamp(24px, 2.4vw, 48px);
-    --tv-gap: clamp(16px, 1.6vw, 28px);
-    --tv-title: clamp(2.6rem, 5.2vh, 4.6rem);
-    --tv-heading: clamp(1.8rem, 3.4vh, 2.8rem);
-    --tv-body: clamp(1.15rem, 2.2vh, 1.7rem);
-    --tv-score: clamp(1.6rem, 3.2vh, 2.6rem);
-    --tv-question: clamp(3rem, 7.2vh, 6.4rem);
-    --tv-timer: clamp(4.4rem, 10vh, 7.2rem);
-    --tv-code: clamp(3.4rem, 8vh, 6.8rem);
+    --tv-pad: clamp(24px, calc(2.4 * var(--vw)), 48px);
+    --tv-gap: clamp(16px, calc(1.6 * var(--vw)), 28px);
+    --tv-title: clamp(2.6rem, calc(5.2 * var(--vh)), 4.6rem);
+    --tv-heading: clamp(1.8rem, calc(3.4 * var(--vh)), 2.8rem);
+    --tv-body: clamp(1.15rem, calc(2.2 * var(--vh)), 1.7rem);
+    --tv-score: clamp(1.6rem, calc(3.2 * var(--vh)), 2.6rem);
+    --tv-question: clamp(3rem, calc(7.2 * var(--vh)), 6.4rem);
+    --tv-timer: clamp(4.4rem, calc(10 * var(--vh)), 7.2rem);
+    --tv-code: clamp(3.4rem, calc(8 * var(--vh)), 6.8rem);
     --tv-radius: 18px;
     --tv-panel: rgba(0, 12, 28, 0.42);
     --tv-border: rgba(120, 170, 255, 0.22);
@@ -66,8 +74,10 @@ html, body {
     overflow: hidden !important;
     margin: 0 !important;
     padding: 0 !important;
-    display: block !important;
-    background: linear-gradient(135deg, #000000 0%, #101018 48%, #0a1024 100%);
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    background: #05050a;
     color: #fff;
     font-size: var(--tv-body);
 }
@@ -78,12 +88,29 @@ html, body {
 
 .tv-stage {
     position: relative;
-    width: 100%;
-    height: 100%;
+    width: var(--tv-art-w);
+    height: var(--tv-art-h);
     padding: var(--tv-pad);
     display: grid;
     gap: var(--tv-gap);
     overflow: hidden;
+}
+
+#displayScreen.display-mode > .tv-stage {
+    position: absolute !important;
+    left: 0;
+    top: 0;
+    flex: none;
+    width: var(--tv-art-w) !important;
+    height: var(--tv-art-h) !important;
+    min-width: var(--tv-art-w);
+    min-height: var(--tv-art-h);
+    margin: 0 !important;
+    transform: translate(
+        calc((100vw - (var(--tv-art-w) * var(--tv-fit, 1))) / 2),
+        calc((100vh - (var(--tv-art-h) * var(--tv-fit, 1))) / 2)
+    ) scale(var(--tv-fit, 1));
+    transform-origin: top left;
 }
 
 /* Shared content shells from styles.css — unroll the boxed webpage look */
@@ -108,6 +135,16 @@ html, body {
     padding: var(--tv-pad) !important;
     overflow: hidden !important;
     animation: none !important;
+}
+
+.display-mode .display-content:not(.tv-stage),
+.display-mode .display-section:not(.tv-stage),
+.display-mode .playing-container:not(.tv-stage),
+.display-mode .grading-container:not(.tv-stage),
+.display-mode .round-leaderboard-container:not(.tv-stage),
+.display-mode .round-history-container:not(.tv-stage),
+.display-mode .leaderboard-container:not(.tv-stage),
+.display-mode .game-finished-container:not(.tv-stage) {
     transform: none !important;
 }
 
@@ -184,7 +221,7 @@ html, body {
     top: 3%;
     z-index: 5;
     margin: 0;
-    width: min(50vw, 860px);
+    width: min(calc(50 * var(--vw)), 860px);
     height: auto;
     pointer-events: none;
 }
@@ -200,7 +237,7 @@ html, body {
     width: max-content;
     max-width: 100%;
     font-family: Fredoka, Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(2.05rem, 4.6vh, 3.5rem);
+    font-size: clamp(2.05rem, calc(4.6 * var(--vh)), 3.5rem);
     font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1;
@@ -220,7 +257,7 @@ html, body {
     transform: perspective(2000px) translateX(-50%) rotateX(-2.5deg);
     transform-origin: 50% 100%;
     z-index: 8;
-    width: min(600px, 42vw);
+    width: min(600px, calc(42 * var(--vw)));
 }
 
 .tv-intro-sign .tv-sign-face {
@@ -230,14 +267,14 @@ html, body {
 }
 
 .tv-intro-sign .tv-lobby-code {
-    font-size: clamp(3.2rem, 7.2vh, 5.8rem);
+    font-size: clamp(3.2rem, calc(7.2 * var(--vh)), 5.8rem);
 }
 
 .tv-pair-kicker {
     margin: 0;
     max-width: 100%;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(1.45rem, 2.8vh, 2.15rem);
+    font-size: clamp(1.45rem, calc(2.8 * var(--vh)), 2.15rem);
     font-weight: 800;
     letter-spacing: -0.035em;
     line-height: 1.08;
@@ -256,7 +293,7 @@ html, body {
     margin: 0.12em 0;
     flex: 0 0 auto;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(4.2rem, 9.4vh, 6.4rem);
+    font-size: clamp(4.2rem, calc(9.4 * var(--vh)), 6.4rem);
     font-weight: 800;
     letter-spacing: 0.14em;
     line-height: 1;
@@ -279,8 +316,8 @@ html, body {
 }
 
 .display-mode .qr-code img {
-    width: min(380px, 38vh) !important;
-    height: min(380px, 38vh) !important;
+    width: min(380px, calc(38 * var(--vh))) !important;
+    height: min(380px, calc(38 * var(--vh))) !important;
     display: block;
 }
 
@@ -295,7 +332,7 @@ html, body {
 }
 
 .display-mode .game-code-highlight {
-    font-size: clamp(1.6rem, 3.4vh, 2.4rem) !important;
+    font-size: clamp(1.6rem, calc(3.4 * var(--vh)), 2.4rem) !important;
 }
 
 .display-mode .loading-spinner {
@@ -318,10 +355,10 @@ html, body {
 
 .tv-lobby .tv-flock {
     z-index: 9;
-    left: calc(min(540px, 36vw) + clamp(20px, 2.2vw, 40px) + 12px);
-    right: clamp(20px, 2vw, 36px);
+    left: calc(min(540px, calc(36 * var(--vw))) + clamp(20px, calc(2.2 * var(--vw)), 40px) + 12px);
+    right: clamp(20px, calc(2 * var(--vw)), 36px);
     top: 44%;
-    bottom: clamp(12px, 2.2vh, 28px);
+    bottom: clamp(12px, calc(2.2 * var(--vh)), 28px);
     box-sizing: border-box;
     overflow: visible;
     pointer-events: none;
@@ -404,19 +441,19 @@ html, body {
 }
 
 .tv-sign .qr-code img {
-    width: min(168px, 16vh) !important;
-    height: min(168px, 16vh) !important;
+    width: min(168px, calc(16 * var(--vh))) !important;
+    height: min(168px, calc(16 * var(--vh))) !important;
 }
 
 .tv-lobby-join {
     position: absolute;
-    left: clamp(20px, 2.2vw, 40px);
+    left: clamp(20px, calc(2.2 * var(--vw)), 40px);
     top: auto;
     bottom: 6%;
     transform: perspective(2000px) rotateY(-2.2deg) rotateX(-3deg);
     transform-origin: 50% 100%;
     z-index: 8;
-    width: min(540px, 36vw);
+    width: min(540px, calc(36 * var(--vw)));
 }
 
 .tv-lobby-join .tv-sign-face {
@@ -447,7 +484,7 @@ html, body {
     max-width: none;
     flex: 0 0 auto;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(1.18rem, 2.2vh, 1.6rem);
+    font-size: clamp(1.18rem, calc(2.2 * var(--vh)), 1.6rem);
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1.12;
@@ -460,7 +497,7 @@ html, body {
     margin: 0.06em 0 0;
     flex: 0 0 auto;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(1.2rem, 2.35vh, 1.75rem);
+    font-size: clamp(1.2rem, calc(2.35 * var(--vh)), 1.75rem);
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1;
@@ -468,7 +505,7 @@ html, body {
 }
 
 .tv-lobby-join .tv-lobby-code {
-    font-size: clamp(3.2rem, 7.2vh, 5.8rem);
+    font-size: clamp(3.2rem, calc(7.2 * var(--vh)), 5.8rem);
 }
 
 .tv-lobby-code {
@@ -647,7 +684,7 @@ html, body {
 
 .tv-wait-ewe {
     position: relative;
-    width: min(148px, 12vw);
+    width: min(148px, calc(12 * var(--vw)));
     opacity: 0.48;
 }
 
@@ -838,7 +875,7 @@ html, body {
     text-align: center;
     line-height: 1.15;
     hyphens: none;
-    font-size: clamp(1rem, 2.2vh, 2.15rem) !important;
+    font-size: clamp(1rem, calc(2.2 * var(--vh)), 2.15rem) !important;
     font-size: clamp(1rem, 11cqi, 2.15rem) !important;
 }
 
@@ -911,12 +948,12 @@ html, body {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: clamp(20px, 2.4vw, 40px);
+    gap: clamp(20px, calc(2.4 * var(--vw)), 40px);
     width: 100%;
     min-width: 0;
     position: relative;
     z-index: 5;
-    padding: clamp(22px, 2.4vw, 40px) min(24vw, 380px) 8px clamp(28px, 3vw, 52px);
+    padding: clamp(22px, calc(2.4 * var(--vw)), 40px) min(calc(24 * var(--vw)), 380px) 8px clamp(28px, calc(3 * var(--vw)), 52px);
 }
 
 .tv-play-hud {
@@ -926,7 +963,7 @@ html, body {
 .tv-play-copy {
     flex: 1 1 auto;
     min-width: 0;
-    max-width: min(100%, 72vw);
+    max-width: min(100%, calc(72 * var(--vw)));
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -940,7 +977,7 @@ html, body {
     align-items: baseline;
     gap: 0.7em 1.15em;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(2rem, 4.2vh, 3.3rem);
+    font-size: clamp(2rem, calc(4.2 * var(--vh)), 3.3rem);
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1;
@@ -950,8 +987,8 @@ html, body {
 
 .tv-corner-code {
     position: absolute;
-    top: max(1.4vh, 12px);
-    right: max(1.4vw, 16px);
+    top: max(calc(1.4 * var(--vh)), 12px);
+    right: max(calc(1.4 * var(--vw)), 16px);
     left: auto;
     bottom: auto;
     z-index: 40;
@@ -971,8 +1008,8 @@ html, body {
 .tv-corner-code-qr {
     display: block;
     flex: 0 0 auto;
-    width: clamp(5.2rem, 11.6vh, 8.4rem);
-    height: clamp(5.2rem, 11.6vh, 8.4rem);
+    width: clamp(5.2rem, calc(11.6 * var(--vh)), 8.4rem);
+    height: clamp(5.2rem, calc(11.6 * var(--vh)), 8.4rem);
     padding: 0.22em;
     object-fit: contain;
     background: #fbf3dc;
@@ -991,7 +1028,7 @@ html, body {
 .tv-corner-code-kicker {
     margin: 0;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(0.85rem, 1.8vh, 1.25rem);
+    font-size: clamp(0.85rem, calc(1.8 * var(--vh)), 1.25rem);
     font-weight: 800;
     letter-spacing: 0.08em;
     line-height: 1;
@@ -1003,7 +1040,7 @@ html, body {
 .tv-corner-code-num {
     margin: 0;
     font-family: Outfit, Fredoka, "Segoe UI", sans-serif;
-    font-size: clamp(1.8rem, 4.4vh, 3.2rem);
+    font-size: clamp(1.8rem, calc(4.4 * var(--vh)), 3.2rem);
     font-weight: 800;
     letter-spacing: 0.12em;
     line-height: 1;
@@ -1016,8 +1053,8 @@ html, body {
     position: absolute !important;
     left: 83.99%;
     top: 15.05%;
-    width: 8.83vw;
-    height: 8.83vw;
+    width: calc(8.83 * var(--vw));
+    height: calc(8.83 * var(--vw));
     transform: translate(-50%, -50%);
     z-index: 8;
     margin: 0;
@@ -1055,7 +1092,7 @@ html, body {
     padding: 0;
     transform: translateY(4%);
     font-family: Fredoka, Outfit, "Segoe UI", sans-serif !important;
-    font-size: calc(var(--moon-d, 8.83vw) * var(--timer-fit, 0.44)) !important;
+    font-size: calc(var(--moon-d, calc(8.83 * var(--vw))) * var(--timer-fit, 0.44)) !important;
     font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1;
@@ -1107,7 +1144,7 @@ html, body {
     min-width: 0;
     margin: 0;
     font-family: Outfit, "Segoe UI", sans-serif !important;
-    font-size: clamp(4.2rem, 10.6vh, 8.4rem) !important;
+    font-size: clamp(4.2rem, calc(10.6 * var(--vh)), 8.4rem) !important;
     line-height: 1.02 !important;
     font-weight: 800 !important;
     letter-spacing: -0.035em;
@@ -1115,7 +1152,7 @@ html, body {
     overflow-wrap: break-word;
     text-align: left;
     text-shadow: 0 4px 18px rgba(4, 10, 18, 0.55) !important;
-    max-width: min(100%, 72vw) !important;
+    max-width: min(100%, calc(72 * var(--vw))) !important;
     color: #fff;
 }
 
@@ -1170,7 +1207,7 @@ html, body {
     margin: 0;
     font-family: Outfit, "Segoe UI", sans-serif;
     font-weight: 800;
-    font-size: clamp(0.7rem, 1.2vh, 0.85rem);
+    font-size: clamp(0.7rem, calc(1.2 * var(--vh)), 0.85rem);
     letter-spacing: 0.18em;
     text-transform: uppercase;
     color: rgba(255, 255, 255, 0.42);
@@ -1178,7 +1215,7 @@ html, body {
 }
 
 .tv-field-label {
-    left: clamp(28px, 3vw, 52px);
+    left: clamp(28px, calc(3 * var(--vw)), 52px);
     top: 10%;
 }
 
@@ -1444,7 +1481,7 @@ html, body {
     position: absolute;
     left: calc(var(--gx) * 1%);
     top: calc(var(--gy) * 1%);
-    width: clamp(34px, 2.6vw, 50px);
+    width: clamp(34px, calc(2.6 * var(--vw)), 50px);
     aspect-ratio: 1;
     margin: 0;
     transform: translate(-50%, -92%);
@@ -1460,7 +1497,7 @@ html, body {
 }
 
 .tv-herd-ball.is-caught {
-    width: clamp(26px, 2vw, 38px);
+    width: clamp(26px, calc(2 * var(--vw)), 38px);
     filter: drop-shadow(0 3px 0 rgba(20, 16, 8, 0.22));
 }
 
@@ -1869,7 +1906,7 @@ html, body {
     align-items: flex-end;
     justify-content: space-between;
     gap: 24px;
-    padding: 0 clamp(28px, 3vw, 52px) 18px;
+    padding: 0 clamp(28px, calc(3 * var(--vw)), 52px) 18px;
     background: linear-gradient(180deg, transparent, rgba(8, 16, 24, 0.55) 55%, rgba(8, 16, 24, 0.82));
 }
 
@@ -1880,7 +1917,7 @@ html, body {
     min-width: 0;
     font-family: Outfit, "Segoe UI", sans-serif !important;
     font-style: normal !important;
-    font-size: clamp(1.1rem, 2.1vh, 1.55rem) !important;
+    font-size: clamp(1.1rem, calc(2.1 * var(--vh)), 1.55rem) !important;
     font-weight: 700;
     letter-spacing: 0.02em;
     color: rgba(255, 255, 255, 0.82);
@@ -1906,7 +1943,7 @@ html, body {
     color: #8eafc4;
     font-family: Outfit, "Segoe UI", sans-serif;
     font-weight: 800;
-    font-size: clamp(0.95rem, 1.7vh, 1.2rem);
+    font-size: clamp(0.95rem, calc(1.7 * var(--vh)), 1.2rem);
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
@@ -1965,7 +2002,7 @@ html, body {
 }
 
 .display-mode .stat-number {
-    font-size: clamp(3rem, 7vh, 5rem);
+    font-size: clamp(3rem, calc(7 * var(--vh)), 5rem);
 }
 
 .display-mode .stat-label {
@@ -1980,10 +2017,10 @@ html, body {
 .display-mode .display-main-container {
     display: grid !important;
     grid-template-columns: minmax(0, 1.75fr) minmax(300px, 0.5fr);
-    gap: clamp(12px, 1.2vw, 20px);
+    gap: clamp(12px, calc(1.2 * var(--vw)), 20px);
     height: 100% !important;
     width: 100% !important;
-    padding: clamp(16px, 1.6vw, 28px) !important;
+    padding: clamp(16px, calc(1.6 * var(--vw)), 28px) !important;
     align-items: stretch !important;
     overflow: hidden !important;
 }
@@ -1995,7 +2032,7 @@ html, body {
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    padding: clamp(12px, 1.2vw, 18px) !important;
+    padding: clamp(12px, calc(1.2 * var(--vw)), 18px) !important;
     background: var(--tv-panel);
     border: 1px solid var(--tv-border);
     border-radius: calc(var(--tv-radius) + 4px);
@@ -2012,11 +2049,11 @@ html, body {
 
 .display-mode .scoring-header h1,
 .display-mode .scores-header h1 {
-    font-size: clamp(1.55rem, 3vh, 2.15rem) !important;
+    font-size: clamp(1.55rem, calc(3 * var(--vh)), 2.15rem) !important;
 }
 
 .display-mode .scoring-subtitle {
-    font-size: clamp(0.95rem, 1.7vh, 1.2rem) !important;
+    font-size: clamp(0.95rem, calc(1.7 * var(--vh)), 1.2rem) !important;
     margin: 4px 0 0 !important;
 }
 
@@ -2062,7 +2099,7 @@ html, body {
 .display-mode .answers-section h3,
 .display-mode .correct-not-given-section h3,
 .display-mode .wrong-answers-section h3 {
-    font-size: clamp(1.05rem, 2vh, 1.35rem) !important;
+    font-size: clamp(1.05rem, calc(2 * var(--vh)), 1.35rem) !important;
     margin: 0 0 6px !important;
     flex: 0 0 auto;
 }
@@ -2098,7 +2135,7 @@ html, body {
 
 .display-mode .answers-section .answer-text,
 .display-mode .answer-text {
-    font-size: clamp(1.2rem, 2.5vh, 1.75rem) !important;
+    font-size: clamp(1.2rem, calc(2.5 * var(--vh)), 1.75rem) !important;
     margin: 2px 0 !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
@@ -2125,7 +2162,7 @@ html, body {
 .display-mode .answers-section .answer-points,
 .display-mode .answer-count,
 .display-mode .answer-points {
-    font-size: clamp(0.85rem, 1.5vh, 1.05rem) !important;
+    font-size: clamp(0.85rem, calc(1.5 * var(--vh)), 1.05rem) !important;
 }
 
 .display-mode .correct-answers-grid,
@@ -2149,7 +2186,7 @@ html, body {
     flex: 1 1 140px;
     min-height: 0;
     padding: 8px 12px !important;
-    font-size: clamp(1.05rem, 2vh, 1.4rem);
+    font-size: clamp(1.05rem, calc(2 * var(--vh)), 1.4rem);
 }
 
 .display-mode .correct-answer-badge .correct-answer-text {
@@ -2170,7 +2207,7 @@ html, body {
 }
 
 .display-mode .wrong-answer-text {
-    font-size: clamp(1.05rem, 2.1vh, 1.45rem) !important;
+    font-size: clamp(1.05rem, calc(2.1 * var(--vh)), 1.45rem) !important;
     margin-bottom: 2px !important;
 }
 
@@ -2180,7 +2217,7 @@ html, body {
 
 .display-mode .no-answers {
     margin: 0;
-    font-size: clamp(0.95rem, 1.6vh, 1.15rem);
+    font-size: clamp(0.95rem, calc(1.6 * var(--vh)), 1.15rem);
 }
 
 .display-mode .scoring-navigation {
@@ -2209,7 +2246,7 @@ html, body {
 }
 
 .display-mode .compact-score-name {
-    font-size: clamp(0.95rem, 1.7vh, 1.2rem) !important;
+    font-size: clamp(0.95rem, calc(1.7 * var(--vh)), 1.2rem) !important;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2217,7 +2254,7 @@ html, body {
 }
 
 .display-mode .compact-score-value {
-    font-size: clamp(1.15rem, 2.3vh, 1.7rem) !important;
+    font-size: clamp(1.15rem, calc(2.3 * var(--vh)), 1.7rem) !important;
     flex: 0 0 auto;
 }
 
@@ -2267,7 +2304,7 @@ html, body {
 
 .display-mode .round-leaderboard-container .player-name,
 .display-mode .leaderboard-name {
-    font-size: clamp(1.4rem, 2.8vh, 2.1rem) !important;
+    font-size: clamp(1.4rem, calc(2.8 * var(--vh)), 2.1rem) !important;
 }
 
 .display-mode .leaderboard-score,
@@ -2279,7 +2316,7 @@ html, body {
 .display-mode .podium {
     width: min(1400px, 100%);
     margin: 8px auto 12px;
-    grid-template-rows: auto minmax(240px, 34vh);
+    grid-template-rows: auto minmax(240px, calc(34 * var(--vh)));
     gap: 12px 40px;
     align-items: stretch;
 }
@@ -2293,16 +2330,16 @@ html, body {
     transform: none !important;
 }
 
-.display-mode .podium-player-name.gold { font-size: clamp(2.4rem, 5vh, 3.6rem); }
-.display-mode .podium-player-name.silver { font-size: clamp(2rem, 4.2vh, 3rem); }
-.display-mode .podium-player-name.bronze { font-size: clamp(1.8rem, 3.8vh, 2.7rem); }
+.display-mode .podium-player-name.gold { font-size: clamp(2.4rem, calc(5 * var(--vh)), 3.6rem); }
+.display-mode .podium-player-name.silver { font-size: clamp(2rem, calc(4.2 * var(--vh)), 3rem); }
+.display-mode .podium-player-name.bronze { font-size: clamp(1.8rem, calc(3.8 * var(--vh)), 2.7rem); }
 
 .display-mode .podium-block {
     max-width: none !important;
     height: 100%;
 }
 
-.display-mode .podium-number { font-size: clamp(2.4rem, 5vh, 3.6rem); }
+.display-mode .podium-number { font-size: clamp(2.4rem, calc(5 * var(--vh)), 3.6rem); }
 .display-mode .podium-points { font-size: var(--tv-score); }
 
 .display-mode .podium-message {
@@ -2333,7 +2370,7 @@ html, body {
 }
 
 .display-mode .winner-card h2 {
-    font-size: clamp(2.4rem, 5.4vh, 4rem);
+    font-size: clamp(2.4rem, calc(5.4 * var(--vh)), 4rem);
 }
 
 .display-mode .winner-score {
@@ -2347,7 +2384,7 @@ html, body {
 }
 
 .display-mode .answer-text-small {
-    font-size: clamp(1.15rem, 2.2vh, 1.6rem) !important;
+    font-size: clamp(1.15rem, calc(2.2 * var(--vh)), 1.6rem) !important;
 }
 
 .display-mode .btn {
@@ -2399,12 +2436,12 @@ html, body {
     gap: 0.28em;
     width: 100%;
     min-width: 0;
-    padding: clamp(22px, 2.4vw, 40px) clamp(28px, 3vw, 52px) 8px;
+    padding: clamp(22px, calc(2.4 * var(--vw)), 40px) clamp(28px, calc(3 * var(--vw)), 52px) 8px;
     pointer-events: none;
 }
 
 .tv-score .tv-score-top {
-    right: 44vw;
+    right: calc(44 * var(--vw));
     width: auto;
     padding-right: 0.35em;
 }
@@ -2415,7 +2452,7 @@ html, body {
     min-width: 0;
     margin: 0;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(3.2rem, 7.4vh, 6.2rem);
+    font-size: clamp(3.2rem, calc(7.4 * var(--vh)), 6.2rem);
     line-height: 1.02;
     font-weight: 800;
     letter-spacing: -0.035em;
@@ -2443,7 +2480,7 @@ html, body {
     left: calc(var(--mx, 50) * 1%);
     top: calc(var(--my, 79) * 1%);
     z-index: var(--z, 8);
-    width: var(--w, 30vw);
+    width: var(--w, calc(30 * var(--vw)));
     transform: translate(-50%, -58%) rotate(var(--tilt, 0deg));
     transform-origin: 50% 14%;
     pointer-events: none;
@@ -2478,10 +2515,10 @@ html, body {
 }
 
 .tv-banner.is-cloth {
-    width: var(--w, 24vw);
-    height: 16.2vh;
+    width: var(--w, calc(24 * var(--vw)));
+    height: calc(16.2 * var(--vh));
     overflow: visible;
-    transform: translate(-50%, calc(-100% - 18vh)) rotate(var(--tilt, 0deg));
+    transform: translate(-50%, calc(-100% - calc(18 * var(--vh)))) rotate(var(--tilt, 0deg));
     transform-origin: 50% 100%;
 }
 
@@ -2490,9 +2527,9 @@ html, body {
     content: "";
     position: absolute;
     top: 100%;
-    width: 0.65vh;
-    height: 18vh;
-    margin-top: -0.35vh;
+    width: calc(0.65 * var(--vh));
+    height: calc(18 * var(--vh));
+    margin-top: -0.calc(35 * var(--vh));
     background: linear-gradient(90deg, #2d1a0e, #6b4423 45%, #3f2714);
     box-shadow: 1px 0 0 #1a140c, -1px 0 0 #1a140c;
     border-radius: 1px;
@@ -2519,9 +2556,9 @@ html, body {
 }
 
 .tv-banner.is-pennant {
-    width: var(--w, calc(30vh * 0.432));
-    min-width: calc(30vh * 0.432);
-    height: 30vh;
+    width: var(--w, calc(calc(30 * var(--vh)) * 0.432));
+    min-width: calc(calc(30 * var(--vh)) * 0.432);
+    height: calc(30 * var(--vh));
     transform: translate(-14%, -100%) rotate(var(--tilt, 0.4deg));
     transform-origin: 14% 100%;
 }
@@ -2537,7 +2574,7 @@ html, body {
     }
 
     .tv-banner.is-cloth {
-        transform: translate3d(calc(var(--mx, 50) * 1cqi), calc(var(--my, 79) * 1cqb), 0) translate(-50%, calc(-100% - 18vh)) rotate(var(--tilt, 0deg));
+        transform: translate3d(calc(var(--mx, 50) * 1cqi), calc(var(--my, 79) * 1cqb), 0) translate(-50%, calc(-100% - calc(18 * var(--vh)))) rotate(var(--tilt, 0deg));
     }
 
     .tv-banner.is-pennant {
@@ -2624,9 +2661,9 @@ html, body {
     left: var(--x, 20%);
     top: var(--y, 66%);
     z-index: var(--z, 5);
-    width: min(var(--w, 22vw), 30vw);
-    max-width: 30vw;
-    min-width: 13vw;
+    width: min(var(--w, calc(22 * var(--vw))), calc(30 * var(--vw)));
+    max-width: calc(30 * var(--vw));
+    min-width: calc(13 * var(--vw));
     height: auto;
     transform: perspective(2000px) translate(-50%, -100%) rotateY(-2.4deg) rotateX(-3.4deg) rotateZ(var(--tilt, -0.4deg));
     transform-origin: 50% 100%;
@@ -2667,7 +2704,7 @@ html, body {
     margin: 0 auto;
     max-width: 16ch;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(1.25rem, 2.45vh, 1.9rem);
+    font-size: clamp(1.25rem, calc(2.45 * var(--vh)), 1.9rem);
     font-weight: 800;
     letter-spacing: -0.045em;
     line-height: 0.92;
@@ -2719,7 +2756,7 @@ html, body {
         0 2px 0 #1a140c;
     transform: rotate(var(--tilt, 0deg));
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(0.88rem, calc(2.05vh - (var(--n, 0) * 0.05vh)), 1.45rem);
+    font-size: clamp(0.88rem, calc(calc(2.05 * var(--vh)) - (var(--n, 0) * calc(0.05 * var(--vh)))), 1.45rem);
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1.08;
@@ -2768,7 +2805,7 @@ html, body {
     flex: 0 1 auto;
     min-width: 0;
     max-width: 100%;
-    font-size: clamp(1.8rem, 4.2vh, 3.2rem);
+    font-size: clamp(1.8rem, calc(4.2 * var(--vh)), 3.2rem);
     white-space: normal;
     overflow-wrap: break-word;
     word-break: normal;
@@ -2782,7 +2819,7 @@ html, body {
 }
 
 .tv-banner.is-pennant .tv-post-answer {
-    font-size: clamp(1.45rem, 3.2vh, 2.55rem);
+    font-size: clamp(1.45rem, calc(3.2 * var(--vh)), 2.55rem);
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
@@ -2802,19 +2839,19 @@ html, body {
 
 .tv-flag-face .tv-post-pts {
     flex: 0 0 auto;
-    font-size: clamp(1.9rem, 4.6vh, 3.4rem);
+    font-size: clamp(1.9rem, calc(4.6 * var(--vh)), 3.4rem);
 }
 
 .tv-banner.is-cloth .tv-post-answer {
-    font-size: clamp(1.7rem, 3.7vh, 2.9rem);
+    font-size: clamp(1.7rem, calc(3.7 * var(--vh)), 2.9rem);
 }
 
 .tv-banner.is-cloth .tv-post-pts {
-    font-size: clamp(1.45rem, 3vh, 2.35rem);
+    font-size: clamp(1.45rem, calc(3 * var(--vh)), 2.35rem);
 }
 
 .tv-banner.is-pennant .tv-post-pts {
-    font-size: clamp(1.8rem, 4vh, 3.1rem);
+    font-size: clamp(1.8rem, calc(4 * var(--vh)), 3.1rem);
 }
 
 .tv-score-ranks {
@@ -2824,7 +2861,7 @@ html, body {
     right: auto;
     bottom: auto;
     z-index: var(--z, 4);
-    width: var(--w, 19vw);
+    width: var(--w, calc(19 * var(--vw)));
     transform: perspective(2000px) translate(-50%, -100%) rotateY(2.6deg) rotateX(-3.6deg) rotateZ(var(--tilt, 0.3deg));
     transform-origin: 50% 100%;
     pointer-events: none;
@@ -2846,7 +2883,7 @@ html, body {
     margin: 0;
     flex: 0 0 auto;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(1.28rem, 2.55vh, 1.95rem);
+    font-size: clamp(1.28rem, calc(2.55 * var(--vh)), 1.95rem);
     font-weight: 800;
     letter-spacing: -0.055em;
     line-height: 0.9;
@@ -2857,7 +2894,7 @@ html, body {
     margin: 0 0 0.1em;
     flex: 0 0 auto;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(1.85rem, 3.7vh, 2.9rem);
+    font-size: clamp(1.85rem, calc(3.7 * var(--vh)), 2.9rem);
     font-weight: 800;
     letter-spacing: -0.055em;
     line-height: 0.9;
@@ -2873,7 +2910,7 @@ html, body {
 }
 
 .tv-board-stack.is-event {
-    width: min(44vw, 800px);
+    width: min(calc(44 * var(--vw)), 800px);
 }
 
 .tv-score-ranks .tv-rank-board {
@@ -2906,7 +2943,7 @@ html, body {
 .tv-score-ranks .tv-rank-n,
 .tv-score-ranks .tv-rank-name,
 .tv-score-ranks .tv-rank-pts {
-    font-size: clamp(1.22rem, 2.35vh, 1.85rem);
+    font-size: clamp(1.22rem, calc(2.35 * var(--vh)), 1.85rem);
     line-height: 1.08;
 }
 
@@ -2914,7 +2951,7 @@ html, body {
     position: absolute;
     right: 12%;
     bottom: 4%;
-    width: min(40vw, 740px);
+    width: min(calc(40 * var(--vw)), 740px);
     z-index: 12;
     display: flex;
     flex-direction: column;
@@ -2929,9 +2966,9 @@ html, body {
     right: auto;
     top: auto;
     bottom: auto;
-    width: min(22vw, 380px);
+    width: min(calc(22 * var(--vw)), 380px);
     aspect-ratio: 769 / 986;
-    max-height: 56vh;
+    max-height: calc(56 * var(--vh));
     margin: 0 0 -12%;
     z-index: 1;
     transform: perspective(2000px) rotateY(1.8deg) rotateX(-2.6deg) rotateZ(0.25deg);
@@ -2942,7 +2979,7 @@ html, body {
 .tv-board-stack .tv-score-ranks.is-finale .tv-sign-art {
     width: 100%;
     height: 100%;
-    max-height: 56vh;
+    max-height: calc(56 * var(--vh));
     object-fit: contain;
     object-position: bottom center;
 }
@@ -2950,7 +2987,7 @@ html, body {
 .tv-board-stack .tv-score-ranks .tv-rank-n,
 .tv-board-stack .tv-score-ranks .tv-rank-name,
 .tv-board-stack .tv-score-ranks .tv-rank-pts {
-    font-size: clamp(1.55rem, 3.05vh, 2.35rem);
+    font-size: clamp(1.55rem, calc(3.05 * var(--vh)), 2.35rem);
 }
 
 .tv-score .tv-ewe figcaption {
@@ -3023,7 +3060,7 @@ html, body {
     position: absolute;
     left: 16%;
     right: 16%;
-    top: calc(100% + 10.4vh);
+    top: calc(100% + calc(10.4 * var(--vh)));
     z-index: 8;
     display: flex;
     flex-wrap: wrap;
@@ -3040,7 +3077,7 @@ html, body {
 .tv-banner-roster span {
     font-family: Outfit, "Segoe UI", sans-serif;
     font-weight: 800;
-    font-size: clamp(1rem, 1.9vh, 1.4rem);
+    font-size: clamp(1rem, calc(1.9 * var(--vh)), 1.4rem);
     letter-spacing: -0.035em;
     line-height: 1.02;
     color: #f6ecc4;
@@ -3080,14 +3117,14 @@ html, body {
 
 .tv-boards {
     position: absolute;
-    left: clamp(28px, 3vw, 52px);
-    right: clamp(28px, 3vw, 52px);
+    left: clamp(28px, calc(3 * var(--vw)), 52px);
+    right: clamp(28px, calc(3 * var(--vw)), 52px);
     top: 36%;
     bottom: 20%;
     z-index: 10;
     display: grid;
     grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr);
-    gap: clamp(18px, 1.8vw, 32px);
+    gap: clamp(18px, calc(1.8 * var(--vw)), 32px);
     min-height: 0;
     align-items: start;
     pointer-events: none;
@@ -3102,7 +3139,7 @@ html, body {
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    padding: clamp(18px, 1.8vw, 28px) clamp(20px, 2vw, 32px);
+    padding: clamp(18px, calc(1.8 * var(--vw)), 28px) clamp(20px, calc(2 * var(--vw)), 32px);
     background: #f3e6c4;
     color: #1a140c;
     border: 6px solid #1a140c;
@@ -3115,7 +3152,7 @@ html, body {
 
 .tv-board-wide {
     position: absolute;
-    left: clamp(28px, 3vw, 52px);
+    left: clamp(28px, calc(3 * var(--vw)), 52px);
     right: auto;
     top: 22%;
     bottom: auto;
@@ -3127,10 +3164,10 @@ html, body {
 
 .tv-board-rest {
     position: absolute;
-    right: clamp(28px, 3vw, 52px);
+    right: clamp(28px, calc(3 * var(--vw)), 52px);
     top: 18%;
     bottom: auto;
-    width: min(38vw, 620px);
+    width: min(calc(38 * var(--vw)), 620px);
     z-index: 10;
     height: fit-content;
     max-height: 70%;
@@ -3152,7 +3189,7 @@ html, body {
     overflow: visible;
     display: grid;
     grid-template-columns: repeat(var(--rank-cols, 1), minmax(0, 1fr));
-    column-gap: clamp(18px, 1.6vw, 28px);
+    column-gap: clamp(18px, calc(1.6 * var(--vw)), 28px);
     row-gap: 0.18em;
     align-content: start;
 }
@@ -3173,7 +3210,7 @@ html, body {
 
 .tv-answer-text {
     min-width: 0;
-    font-size: clamp(2rem, 4.4vh, 3.4rem);
+    font-size: clamp(2rem, calc(4.4 * var(--vh)), 3.4rem);
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.05;
@@ -3183,7 +3220,7 @@ html, body {
 }
 
 .tv-answer-pts {
-    font-size: clamp(2.2rem, 4.8vh, 3.6rem);
+    font-size: clamp(2.2rem, calc(4.8 * var(--vh)), 3.6rem);
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1;
@@ -3191,7 +3228,7 @@ html, body {
 }
 
 .tv-answer-n {
-    font-size: clamp(1.6rem, 3.2vh, 2.4rem);
+    font-size: clamp(1.6rem, calc(3.2 * var(--vh)), 2.4rem);
     font-weight: 800;
     opacity: 0.55;
     min-width: 1.4ch;
@@ -3222,7 +3259,7 @@ html, body {
 }
 
 .tv-rank-n {
-    font-size: clamp(1.8rem, 3.6vh, 2.8rem);
+    font-size: clamp(1.8rem, calc(3.6 * var(--vh)), 2.8rem);
     font-weight: 800;
     opacity: 0.45;
     letter-spacing: -0.04em;
@@ -3230,7 +3267,7 @@ html, body {
 
 .tv-rank-name {
     min-width: 0;
-    font-size: clamp(1.55rem, 3.1vh, 2.35rem);
+    font-size: clamp(1.55rem, calc(3.1 * var(--vh)), 2.35rem);
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.08;
@@ -3241,7 +3278,7 @@ html, body {
 }
 
 .tv-rank-pts {
-    font-size: clamp(2.1rem, 4.2vh, 3.3rem);
+    font-size: clamp(2.1rem, calc(4.2 * var(--vh)), 3.3rem);
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1;
@@ -3275,7 +3312,7 @@ html, body {
     display: grid;
     grid-template-columns: 1fr 1.18fr 1fr;
     align-items: end;
-    gap: clamp(12px, 1.4vw, 28px);
+    gap: clamp(12px, calc(1.4 * var(--vw)), 28px);
     pointer-events: none;
 }
 
@@ -3287,7 +3324,7 @@ html, body {
     bottom: auto;
     width: 100%;
     z-index: 2;
-    gap: clamp(8px, 0.9vw, 18px);
+    gap: clamp(8px, calc(0.9 * var(--vw)), 18px);
 }
 
 .tv-podium-spot {
@@ -3302,7 +3339,7 @@ html, body {
     margin: 0.1em 0.55em 0;
     max-width: 100%;
     font-family: Outfit, "Segoe UI", sans-serif;
-    font-size: clamp(1.45rem, 3vh, 2.35rem);
+    font-size: clamp(1.45rem, calc(3 * var(--vh)), 2.35rem);
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1.05;
@@ -3316,11 +3353,11 @@ html, body {
 }
 
 .tv-podium-spot.is-1 .tv-podium-name {
-    font-size: clamp(1.75rem, 3.6vh, 2.85rem);
+    font-size: clamp(1.75rem, calc(3.6 * var(--vh)), 2.85rem);
 }
 
 .tv-podium-spot.is-3 .tv-podium-name {
-    font-size: clamp(1.2rem, 2.5vh, 1.9rem);
+    font-size: clamp(1.2rem, calc(2.5 * var(--vh)), 1.9rem);
 }
 
 .tv-podium .tv-ewe {
@@ -3384,7 +3421,7 @@ html, body {
     left: 0.18em;
     z-index: 2;
     margin: 0;
-    font-size: clamp(1.35rem, 3vh, 2.3rem);
+    font-size: clamp(1.35rem, calc(3 * var(--vh)), 2.3rem);
     font-weight: 800;
     letter-spacing: -0.05em;
     line-height: 1;
@@ -3396,7 +3433,7 @@ html, body {
 }
 
 .tv-podium-spot.is-1 .tv-crate {
-    min-height: 28vh;
+    min-height: calc(28 * var(--vh));
     background: #e4c56b;
     box-shadow:
         inset 0 0 0 4px #f3e6c4,
@@ -3404,11 +3441,11 @@ html, body {
 }
 
 .tv-podium-spot.is-2 .tv-crate {
-    min-height: 21vh;
+    min-height: calc(21 * var(--vh));
 }
 
 .tv-podium-spot.is-3 .tv-crate {
-    min-height: 16vh;
+    min-height: calc(16 * var(--vh));
     background: #c4844a;
     box-shadow:
         inset 0 0 0 4px #e8c9a4,
@@ -3416,15 +3453,15 @@ html, body {
 }
 
 .tv-board-stack .tv-podium-name {
-    font-size: clamp(1.15rem, 2.35vh, 1.8rem);
+    font-size: clamp(1.15rem, calc(2.35 * var(--vh)), 1.8rem);
 }
 
 .tv-board-stack .tv-podium-spot.is-1 .tv-podium-name {
-    font-size: clamp(1.3rem, 2.7vh, 2.05rem);
+    font-size: clamp(1.3rem, calc(2.7 * var(--vh)), 2.05rem);
 }
 
 .tv-board-stack .tv-podium-spot.is-3 .tv-podium-name {
-    font-size: clamp(1.05rem, 2.1vh, 1.55rem);
+    font-size: clamp(1.05rem, calc(2.1 * var(--vh)), 1.55rem);
 }
 
 .tv-board-stack .tv-podium .tv-ewe {
@@ -3452,15 +3489,15 @@ html, body {
 }
 
 .tv-board-stack.is-event .tv-podium-spot.is-1 .tv-crate {
-    min-height: 18vh;
+    min-height: calc(18 * var(--vh));
 }
 
 .tv-board-stack.is-event .tv-podium-spot.is-2 .tv-crate {
-    min-height: 13.5vh;
+    min-height: calc(13.5 * var(--vh));
 }
 
 .tv-board-stack.is-event .tv-podium-spot.is-3 .tv-crate {
-    min-height: 11vh;
+    min-height: calc(11 * var(--vh));
 }
 
 .tv-board-stack .tv-podium-spot.is-2 .tv-ewe {
@@ -3472,27 +3509,27 @@ html, body {
 }
 
 .tv-board-stack .tv-podium-spot.is-1 .tv-crate {
-    min-height: 16vh;
+    min-height: calc(16 * var(--vh));
 }
 
 .tv-board-stack .tv-podium-spot.is-2 .tv-crate {
-    min-height: 12vh;
+    min-height: calc(12 * var(--vh));
 }
 
 .tv-board-stack .tv-podium-spot.is-3 .tv-crate {
-    min-height: 9.5vh;
+    min-height: calc(9.5 * var(--vh));
 }
 
 .tv-board-stack .tv-crate-place {
-    font-size: clamp(1.2rem, 2.6vh, 1.9rem);
+    font-size: clamp(1.2rem, calc(2.6 * var(--vh)), 1.9rem);
 }
 
 .tv-board-stack .tv-crate b {
-    font-size: clamp(2.2rem, 4.8vh, 3.6rem);
+    font-size: clamp(2.2rem, calc(4.8 * var(--vh)), 3.6rem);
 }
 
 .tv-crate .tv-crate-place {
-    font-size: clamp(1.45rem, 3.1vh, 2.4rem);
+    font-size: clamp(1.45rem, calc(3.1 * var(--vh)), 2.4rem);
     font-weight: 800;
     letter-spacing: -0.05em;
     line-height: 1;
@@ -3500,7 +3537,7 @@ html, body {
 }
 
 .tv-crate b {
-    font-size: clamp(2.8rem, 6.2vh, 4.6rem);
+    font-size: clamp(2.8rem, calc(6.2 * var(--vh)), 4.6rem);
     font-weight: 800;
     letter-spacing: -0.05em;
     line-height: 0.9;
@@ -3508,15 +3545,15 @@ html, body {
 
 .tv-history-boards {
     position: absolute;
-    left: clamp(28px, 3vw, 52px);
-    right: clamp(28px, 3vw, 52px);
+    left: clamp(28px, calc(3 * var(--vw)), 52px);
+    right: clamp(28px, calc(3 * var(--vw)), 52px);
     top: 18%;
     bottom: 18%;
     z-index: 10;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    gap: clamp(16px, 1.6vw, 28px);
+    gap: clamp(16px, calc(1.6 * var(--vw)), 28px);
     min-height: 0;
 }
 
@@ -3524,11 +3561,11 @@ html, body {
     margin: 0 0 0.4em;
     color: #1a140c;
     text-shadow: none;
-    font-size: clamp(2rem, 4vh, 3rem);
+    font-size: clamp(2rem, calc(4 * var(--vh)), 3rem);
 }
 
 .tv-standings .tv-score-top .tv-play-meta {
-    font-size: clamp(3.4rem, 8vh, 6.4rem);
+    font-size: clamp(3.4rem, calc(8 * var(--vh)), 6.4rem);
 }
 
 @keyframes autoScrollDown {
@@ -3568,9 +3605,9 @@ html, body {
     top: var(--y);
     width: 0;
     height: 0;
-    border-left: 0.85vw solid transparent;
-    border-right: 0.85vw solid transparent;
-    border-top: 1.7vw solid #e4c56b;
+    border-left: calc(0.85 * var(--vw)) solid transparent;
+    border-right: calc(0.85 * var(--vw)) solid transparent;
+    border-top: calc(1.7 * var(--vw)) solid #e4c56b;
     transform: translateX(-50%) rotate(var(--rot, 0deg));
     filter: drop-shadow(0 2px 0 #1a140c);
 }
@@ -3587,14 +3624,14 @@ html, body {
     position: absolute;
     left: var(--x);
     top: var(--y);
-    width: 0.72vw;
-    height: 0.92vw;
+    width: calc(0.72 * var(--vw));
+    height: calc(0.92 * var(--vw));
     margin: 0;
     border-radius: 50% 50% 46% 46%;
     background: radial-gradient(circle at 40% 32%, #fff8d2, #f0c14a 58%, #b77818);
     box-shadow:
-        0 0 0.7vw 0.18vw rgba(255, 214, 110, 0.7),
-        0 0 1.8vw rgba(255, 196, 80, 0.4);
+        0 0 calc(0.7 * var(--vw)) calc(0.18 * var(--vw)) rgba(255, 214, 110, 0.7),
+        0 0 calc(1.8 * var(--vw)) rgba(255, 196, 80, 0.4);
     transform: translate(-50%, -50%);
 }
 
@@ -3603,8 +3640,8 @@ html, body {
     position: absolute;
     left: 50%;
     bottom: 92%;
-    width: 0.12vw;
-    height: 0.7vw;
+    width: calc(0.12 * var(--vw));
+    height: calc(0.7 * var(--vw));
     background: #1a140c;
     transform: translateX(-50%);
 }
@@ -3615,9 +3652,9 @@ html, body {
 
 .tv-final .tv-score-ranks {
     z-index: 8;
-    width: var(--w, 30vw);
+    width: var(--w, calc(30 * var(--vw)));
     aspect-ratio: 769 / 986;
-    max-height: 74vh;
+    max-height: calc(74 * var(--vh));
 }
 
 .tv-final .tv-score-ranks .tv-sign-art {
@@ -3636,17 +3673,17 @@ html, body {
 }
 
 .tv-final .tv-rank-kicker {
-    font-size: clamp(1.7rem, 3.3vh, 2.55rem);
+    font-size: clamp(1.7rem, calc(3.3 * var(--vh)), 2.55rem);
 }
 
 .tv-final .tv-rank-sub {
-    font-size: clamp(2.4rem, 4.8vh, 3.7rem);
+    font-size: clamp(2.4rem, calc(4.8 * var(--vh)), 3.7rem);
 }
 
 .tv-final .tv-score-ranks .tv-rank-n,
 .tv-final .tv-score-ranks .tv-rank-name,
 .tv-final .tv-score-ranks .tv-rank-pts {
-    font-size: clamp(1.9rem, 3.7vh, 2.95rem);
+    font-size: clamp(1.9rem, calc(3.7 * var(--vh)), 2.95rem);
 }
 
 .tv-final .tv-podium {
@@ -3654,7 +3691,7 @@ html, body {
     right: 40%;
     top: auto;
     bottom: 8%;
-    height: 58vh;
+    height: calc(58 * var(--vh));
     z-index: 12;
     align-items: end;
 }
@@ -3668,18 +3705,18 @@ html, body {
 }
 
 .tv-final .tv-podium-spot.is-1 .tv-crate {
-    height: 26vh;
-    min-height: 26vh;
+    height: calc(26 * var(--vh));
+    min-height: calc(26 * var(--vh));
 }
 
 .tv-final .tv-podium-spot.is-2 .tv-crate {
-    height: 18vh;
-    min-height: 18vh;
+    height: calc(18 * var(--vh));
+    min-height: calc(18 * var(--vh));
 }
 
 .tv-final .tv-podium-spot.is-3 .tv-crate {
-    height: 14vh;
-    min-height: 14vh;
+    height: calc(14 * var(--vh));
+    min-height: calc(14 * var(--vh));
 }
 
 .tv-final .tv-podium-name {
@@ -3688,7 +3725,7 @@ html, body {
 }
 
 .tv-final .tv-crate-place {
-    font-size: clamp(1.7rem, 3.6vh, 2.7rem);
+    font-size: clamp(1.7rem, calc(3.6 * var(--vh)), 2.7rem);
 }
 
 .tv-final .tv-sky-name img {

@@ -7,9 +7,10 @@ alwaysApply: true
 
 `/display` is shown on a landscape video screen at 1080p or higher (projector, TV, or stream). It has the complete canvas.
 
-- Design for 1920×1080 landscape as the baseline. Larger resolutions should scale up and still fill the screen.
-- Use the full viewport. Do not box content into phone or laptop cards, 800px max-widths, or leftover empty margins.
-- Size type, scores, QR codes, and timers for viewing from across a room.
+- Draw every public display as a locked 1920×1080 landscape artboard, then uniformly scale that whole picture to fit the hardware (contain, centered). Do not let type, HUD, sheep, or signs reflow from the real viewport.
+- Letterbox with night (`#05050a`) when the screen is not 16:9. Do not stretch. Do not re-clamp sizes to the hardware width or height.
+- Use the full scaled canvas. Do not box content into phone or laptop cards, 800px max-widths, or leftover empty margins inside the 1920×1080 picture.
+- Size type, scores, QR codes, and timers for viewing from across a room at that 1080p composition.
 - Pairing and lobby share the cartoon night meadow. Panels are opaque outlined signs, not glass.
 - The unpaired TV sign shows the pairing code, with “Host: use this code to pair with this display” above it and “Players: wait for a numeric code to join” below it, each separated from the code. MEGASheep’s byline sits under the title in the sky, in that same outlined lettering, not on the sign.
 - The lobby join sign carries the MEGASheep pitch above the QR, then the QR, then “Game Code:” over the join number.

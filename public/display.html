@@ -8,7 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <title>MEGASheep Display</title>
     <link rel="stylesheet" href="styles.css?v=2026-11-18T14-00-00">
-    <link rel="stylesheet" href="display-tv.css?v=2026-11-23T21-51-00">
+    <link rel="stylesheet" href="display-tv.css?v=2026-11-30T00-50-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask-nibble.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/parade-banner.png?v=2026-11-19T23-20-00">
@@ -39,6 +39,13 @@
             --font-scale: 1;
         }
     </style>
+    <script>
+        (function () {
+            var w = window.innerWidth || 1920;
+            var h = window.innerHeight || 1080;
+            document.documentElement.style.setProperty('--tv-fit', String(Math.min(w / 1920, h / 1080)));
+        })();
+    </script>
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -654,6 +661,31 @@
             return `<aside class="tv-corner-code" aria-label="Game code ${code}"><img class="tv-corner-code-qr" src="${src}" alt=""><span class="tv-corner-code-copy"><p class="tv-corner-code-kicker">Game Code</p><p class="tv-corner-code-num">${code}</p></span></aside>`;
         }
 
+        const TV_ART_W = 1920;
+        const TV_ART_H = 1080;
+
+        function tvFitScale() {
+            const w = window.innerWidth || TV_ART_W;
+            const h = window.innerHeight || TV_ART_H;
+            return Math.min(w / TV_ART_W, h / TV_ART_H);
+        }
+
+        function fitTvCanvas() {
+            document.documentElement.style.setProperty('--tv-fit', String(tvFitScale()));
+        }
+
+        function tvW(n) {
+            return `calc(${Number(n)} * var(--vw))`;
+        }
+
+        function layoutW(el) {
+            return (el && (el.clientWidth || el.offsetWidth)) || 0;
+        }
+
+        function layoutH(el) {
+            return (el && (el.clientHeight || el.offsetHeight)) || 0;
+        }
+
         const PASTURE_ART = { w: 1280, h: 720, moonX: 1075, moonY: 108.4, moonD: 113 };
 
         function pastureCoverBox(pasture) {
@@ -703,13 +735,14 @@
         function placeSkyHud() {
             const moon = moonViewport();
             if (!moon) return;
+            const s = tvFitScale() || 1;
             const timer = document.querySelector('.tv-moon-timer');
             if (timer) {
                 const host = hudOffsetParent(timer);
                 const hr = host.getBoundingClientRect();
-                const d = moon.d;
-                timer.style.left = `${moon.cx - d / 2 - hr.left}px`;
-                timer.style.top = `${moon.cy - d / 2 - hr.top}px`;
+                const d = moon.d / s;
+                timer.style.left = `${(moon.cx - moon.d / 2 - hr.left) / s}px`;
+                timer.style.top = `${(moon.cy - moon.d / 2 - hr.top) / s}px`;
                 timer.style.width = `${d}px`;
                 timer.style.height = `${d}px`;
                 timer.style.transform = 'none';
@@ -724,24 +757,26 @@
                 const pw = plaque.offsetWidth;
                 const ph = plaque.offsetHeight;
                 if (pw && ph) {
-                    const gap = Math.max(10, moon.d * 0.08);
-                    const moonRight = moon.cx + moon.d / 2 - hr.left;
+                    const d = moon.d / s;
+                    const gap = Math.max(10, d * 0.08);
+                    const moonRight = (moon.cx + moon.d / 2 - hr.left) / s;
                     const pad = 10;
                     let minLeft = moonRight + gap;
                     const board = document.querySelector('.tv-score-ranks');
                     if (board) {
                         const br = board.getBoundingClientRect();
-                        const overlapsVertically = pad < br.bottom - hr.top
-                            && pad + ph > br.top - hr.top;
-                        if (overlapsVertically) minLeft = Math.max(minLeft, br.right - hr.left + 8);
+                        const overlapsVertically = pad < (br.bottom - hr.top) / s
+                            && pad + ph > (br.top - hr.top) / s;
+                        if (overlapsVertically) minLeft = Math.max(minLeft, (br.right - hr.left) / s + 8);
                     }
-                    const room = hr.width - pad - minLeft;
+                    const hostW = hr.width / s;
+                    const room = hostW - pad - minLeft;
                     if (room > 64 && pw > room) {
                         plaque.style.transform = `scale(${room / pw})`;
                         plaque.style.transformOrigin = 'left top';
                     }
                     const used = pw * (room > 64 && pw > room ? room / pw : 1);
-                    plaque.style.left = `${Math.min(minLeft, Math.max(pad, hr.width - pad - used))}px`;
+                    plaque.style.left = `${Math.min(minLeft, Math.max(pad, hostW - pad - used))}px`;
                     plaque.style.top = `${Math.max(8, pad)}px`;
                     plaque.style.right = 'auto';
                     plaque.style.bottom = 'auto';
@@ -783,7 +818,7 @@
             if (!face || !box || !img) return;
             const gap = parseFloat(getComputedStyle(face).gap) || 0;
             const used = [...face.children].reduce((sum, el) => (
-                el === box ? sum : sum + el.getBoundingClientRect().height
+                el === box ? sum : sum + (el.offsetHeight || 0)
             ), 0);
             const gaps = Math.max(0, face.children.length - 1) * gap;
             const boxStyle = getComputedStyle(box);
@@ -850,6 +885,7 @@
         }
 
         function preventAllScrolling() {
+            fitTvCanvas();
             // Aggressive scroll prevention - NO SCROLLING EVER
             document.body.style.overflow = 'hidden !important';
             document.documentElement.style.overflow = 'hidden !important';
@@ -2600,7 +2636,7 @@
             const destX = field.left + (slot.gx / 100) * field.width;
             const destY = field.top + (slot.gy / 100) * field.height;
             const dist = Math.hypot(destX - (now.left + now.width / 2), destY - (now.top + now.height * 0.72));
-            if (dist < 10 && !(opts && opts.seconds)) {
+            if (dist < 10 * tvFitScale() && !(opts && opts.seconds)) {
                 applyEweSlot(el, slot);
                 if (onDone) onDone();
                 return;
@@ -3133,7 +3169,7 @@
             const roundNumber = Math.ceil(questionNumber / perRound);
             const questionInRound = ((questionNumber - 1) % perRound) + 1;
             document.getElementById('displayScreen').innerHTML = `
-                <div class="playing-container tv-play">
+                <div class="playing-container tv-stage tv-play">
                     ${pastureSceneHtml({ pen: true, pastureId: 'responseIndicator' })}
                     <div class="tv-play-top">
                         <div class="tv-play-copy">
@@ -3171,7 +3207,7 @@
             const rawLh = computed.lineHeight;
             const linePx = rawLh.endsWith('px') ? parseFloat(rawLh) : start * (parseFloat(rawLh) || 1.02);
             const lineRatio = linePx / start;
-            const min = Math.max(36, minPx || (window.innerHeight || 1080) * 0.048);
+            const min = Math.max(36, minPx || TV_ART_H * 0.048);
             const fits = (size) => {
                 el.style.setProperty('font-size', `${size}px`, 'important');
                 const lh = size * lineRatio;
@@ -3201,7 +3237,7 @@
         function fitPlayPrompt() {
             const el = document.querySelector('.tv-play .question-prompt');
             if (!el) return;
-            const min = Math.max(48, (window.innerHeight || 1080) * 0.062);
+            const min = Math.max(48, TV_ART_H * 0.062);
             if (fitQuestionPrompt(el, 4, min)) return;
             fitQuestionPrompt(el, 5, min);
         }
@@ -3215,13 +3251,12 @@
             const start = parseFloat(getComputedStyle(el).fontSize);
             if (!start) return;
             const isPennant = !!el.closest('.tv-banner.is-pennant');
-            const min = Math.max(isPennant ? 14 : 22, (window.innerHeight || 1080) * (isPennant ? 0.018 : 0.026));
+            const min = Math.max(isPennant ? 14 : 22, TV_ART_H * (isPennant ? 0.018 : 0.026));
             const maxLines = isPennant ? 5 : 3;
             const lineRatio = 1.15;
             const room = () => {
-                const box = face.getBoundingClientRect();
-                const ptsH = pts ? pts.getBoundingClientRect().height : 0;
-                return Math.max(18, box.height - ptsH - 6);
+                const ptsH = pts ? (pts.offsetHeight || 0) : 0;
+                return Math.max(18, layoutH(face) - ptsH - 6);
             };
             const fits = (size) => {
                 el.style.setProperty('font-size', `${size}px`, 'important');
@@ -3791,8 +3826,8 @@
             const len = Math.hypot(dx, dy) || 1;
             const chorus = document.getElementById('flockChorus');
             const field = (chorus || dog).getBoundingClientRect();
-            const body = dog.getBoundingClientRect().width || 96;
-            const bodyGx = (body / Math.max(1, field.width)) * 100;
+            const body = layoutW(dog) || 96;
+            const bodyGx = (body / Math.max(1, layoutW(chorus || dog))) * 100;
             const reach = !!(opts && opts.reach);
             const span = Math.min(len, Math.max(bodyGx * (reach ? 1.15 : 0.95), Math.min(bodyGx * (reach ? 2.1 : 1.45), len)));
             let land = reach
@@ -4393,8 +4428,8 @@
             const p = currentEwePoint(dog);
             const hop = parseFloat(dog.style.getPropertyValue('--hop')) || 0;
             const chorus = document.getElementById('flockChorus');
-            const field = chorus ? chorus.getBoundingClientRect() : { width: 1920, height: 1080 };
-            const hopGy = field.height ? hop / field.height * 100 : 0;
+            const fieldH = chorus ? layoutH(chorus) : TV_ART_H;
+            const hopGy = fieldH ? hop / fieldH * 100 : 0;
             const left = dog.classList.contains('is-left');
             return {
                 gx: p.x + (left ? -2.8 : 2.8),
@@ -4414,15 +4449,15 @@
             const runY = Math.min(PLAY_FIELD.bottom - 4, Math.max(PLAY_FIELD.top + 14, here.y));
             const startX = here.x;
             const exitX = BANDIT_OFFSTAGE_X;
-            const body = dog.getBoundingClientRect().width || 96;
+            const body = layoutW(dog) || 96;
             const chorus = document.getElementById('flockChorus');
-            const field = chorus ? chorus.getBoundingClientRect() : { width: 1920, height: 1080 };
+            const fieldH = chorus ? layoutH(chorus) : TV_ART_H;
             const seconds = 2.35;
             const catchU = 0.46;
             const mix = (a, b, t) => a + (b - a) * t;
             const catchDogX = mix(startX, exitX, catchU);
             const catchDogY = mix(here.y, runY, Math.min(1, catchU / 0.14));
-            const hopGy = field.height ? (-body * 0.82) / field.height * 100 : -7;
+            const hopGy = fieldH ? (-body * 0.82) / fieldH * 100 : -7;
             const throwTo = {
                 x: catchDogX - 2.8,
                 y: catchDogY - 4.1 + hopGy
@@ -5116,7 +5151,7 @@
             const gold = extra.gold != null ? extra.gold : groupHasGoldTrim(group);
             const goldClass = gold ? ' is-gold' : '';
             return `
-                <div${id} class="tv-banner is-parade${kind}${goldClass}${wait}" data-answer="${escapeDisplayText(group.answer)}" data-holders="${n}" data-lanes="${Number(extra.lanes || PARADE_LANES)}" style="--x:${Number(x).toFixed(2)}%; --y:${Number(y).toFixed(2)}%; --mx:${Number(x).toFixed(2)}; --my:${Number(y).toFixed(2)}; --w:${Number(width).toFixed(2)}vw; --tilt:${Number(tilt).toFixed(2)}deg; --z:${Number(group.z || extra.z || 8)}; --walk:0s">
+                <div${id} class="tv-banner is-parade${kind}${goldClass}${wait}" data-answer="${escapeDisplayText(group.answer)}" data-holders="${n}" data-lanes="${Number(extra.lanes || PARADE_LANES)}" style="--x:${Number(x).toFixed(2)}%; --y:${Number(y).toFixed(2)}%; --mx:${Number(x).toFixed(2)}; --my:${Number(y).toFixed(2)}; --w:${tvW(width)}; --tilt:${Number(tilt).toFixed(2)}deg; --z:${Number(group.z || extra.z || 8)}; --walk:0s">
                     <div class="tv-flag tv-flag-cloth">
                         <img class="tv-flag-art" src="${paradeClothSrc(gold)}" alt="" aria-hidden="true">
                     </div>
@@ -5145,7 +5180,7 @@
                 ? ''
                 : `<ul class="tv-miss-list">${answers.map((answer, index) => `<li class="tv-miss-chip" style="--tilt:${missChipTilt(answer, index).toFixed(2)}deg">${escapeDisplayText(answer)}</li>`).join('')}</ul>`;
             return `
-                <aside class="tv-sign tv-miss-sign${empty ? ' is-empty' : ''}${answers.length > 8 ? ' is-split' : ''}" data-n="${answers.length}" style="--x:${Number(sign.x).toFixed(2)}%; --y:${Number(sign.y).toFixed(2)}%; --w:${Number(sign.width).toFixed(2)}vw; --n:${answers.length}; --tilt:${Number(sign.tilt || 0).toFixed(2)}deg; --z:${Number(sign.z || 6)}">
+                <aside class="tv-sign tv-miss-sign${empty ? ' is-empty' : ''}${answers.length > 8 ? ' is-split' : ''}" data-n="${answers.length}" style="--x:${Number(sign.x).toFixed(2)}%; --y:${Number(sign.y).toFixed(2)}%; --w:${tvW(sign.width)}; --n:${answers.length}; --tilt:${Number(sign.tilt || 0).toFixed(2)}deg; --z:${Number(sign.z || 6)}">
                     <img class="tv-sign-art" src="sprites/meadow-sign.png?v=2026-11-21T12-00-00" alt="" aria-hidden="true">
                     <div class="tv-sign-face">
                         <p class="tv-miss-kicker">Pasture-ized Answers</p>
@@ -5166,7 +5201,7 @@
             const width = extra.width != null ? extra.width : 26;
             const pos = extra.planted === 'finale'
                 ? ''
-                : `style="--x:${Number(x).toFixed(2)}%; --y:${Number(y).toFixed(2)}%; --w:${Number(width).toFixed(2)}vw; --tilt:0.45deg; --z:4"`;
+                : `style="--x:${Number(x).toFixed(2)}%; --y:${Number(y).toFixed(2)}%; --w:${tvW(width)}; --tilt:0.45deg; --z:4"`;
             return `
                 <aside class="tv-sign tv-score-ranks${planted}" ${pos}>
                     <img class="tv-sign-art" src="sprites/meadow-sign-tall.png?v=2026-11-21T12-00-00" alt="" aria-hidden="true">
@@ -5321,7 +5356,7 @@
             el.style.setProperty('--y', `${Number(y).toFixed(2)}%`);
             el.style.setProperty('--mx', Number(x).toFixed(2));
             el.style.setProperty('--my', Number(y).toFixed(2));
-            el.style.setProperty('--w', `${Number(width).toFixed(2)}vw`);
+            el.style.setProperty('--w', tvW(width));
             el.style.setProperty('--z', String(paradeLaneZ(dLane, dCount)));
             el.style.setProperty('--walk', `${Number(walk || 0).toFixed(2)}s`);
             el.style.transitionDuration = walk ? `${Number(walk).toFixed(2)}s` : '';
@@ -6543,16 +6578,23 @@
         function calculateDynamicScaling() {
             document.documentElement.style.setProperty('--scale-factor', '1');
             document.documentElement.style.setProperty('--font-scale', '1');
+            fitTvCanvas();
         }
 
-        window.addEventListener('resize', () => {
+        function onTvCanvasResize() {
+            fitTvCanvas();
             if (gameState && gameState.gameState === 'waiting') {
                 layoutLobbyPlayers();
             }
             if (document.querySelector('.tv-play')) fitPlayPrompt();
             placeSkyHud();
             document.querySelectorAll('.tv-score .tv-flag-face .tv-post-answer').forEach(fitBannerAnswer);
-        });
+        }
+
+        window.addEventListener('resize', onTvCanvasResize);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', onTvCanvasResize);
+        }
 
         function generateRoundHistoryDisplay(roundHistory) {
             if (!roundHistory || roundHistory.length === 0) {
