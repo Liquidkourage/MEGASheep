@@ -565,6 +565,37 @@ class Game {
         this.hostSocketId = null;
         this.pairedDisplayIds = new Set();
         this.lastActivityAt = Date.now();
+        this.standingsRoster = null;
+    }
+
+    lockStandingsRoster() {
+        if (Array.isArray(this.standingsRoster) && this.standingsRoster.length) return;
+        this.standingsRoster = Array.from(this.players.values()).map((player) => ({
+            id: player.stableId || player.id || player.name,
+            stableId: player.stableId || player.id || player.name,
+            name: player.name,
+            score: Number(player.score) || 0
+        }));
+    }
+
+    playersForPublicState() {
+        const locked = (this.gameState === 'overallLeaderboard' || this.gameState === 'finished')
+            && Array.isArray(this.standingsRoster)
+            && this.standingsRoster.length;
+        if (locked) {
+            return this.standingsRoster.map((player) => ({
+                id: player.id || player.stableId || player.name,
+                stableId: player.stableId || player.id || player.name,
+                name: player.name,
+                score: Number(player.score) || 0
+            }));
+        }
+        return Array.from(this.players?.values() || []);
+    }
+
+    enterOverallLeaderboard() {
+        this.lockStandingsRoster();
+        this.gameState = 'overallLeaderboard';
     }
 
     addPlayer(socketId, playerName, stablePlayerId = null, options = {}) {
@@ -1270,7 +1301,7 @@ class Game {
       return {
               gameCode: this.gameCode,
               hostId: this.hostId,
-        players: Array.from(this.players?.values() || []),
+        players: this.playersForPublicState(),
         currentRound: this.currentRound || 0,
         currentQuestion: this.currentQuestion ?? 0,
         currentQuestionIndex: this.currentQuestion ?? 0,
@@ -1299,7 +1330,10 @@ class Game {
                 banditAt: Number.isFinite(Number(this.settings?.banditAt)) ? Number(this.settings.banditAt) : 30
               },
               createdAt: this.createdAt || new Date().toISOString(),
-              playerCount: this.players ? this.players.size : 0,
+              playerCount: (() => {
+                const roster = this.playersForPublicState();
+                return roster.length;
+              })(),
               displayCount: liveDisplayCount(this.gameCode),
               displayConnected: liveDisplayCount(this.gameCode) > 0,
               livePlayerCount: livePlayerCount(this.gameCode),
@@ -1572,7 +1606,7 @@ class Game {
         if (currentRound >= totalRounds) {
             // This is the final round, show overall leaderboard
             console.log(`🏆 Final round (${currentRound}) completed. Showing overall leaderboard.`);
-            this.gameState = 'overallLeaderboard';
+            this.enterOverallLeaderboard();
             broadcastState(this, 'showOverallLeaderboard');
         } else {
             // Not the final round, proceed normally
@@ -1595,7 +1629,7 @@ class Game {
         const currentRound = Math.ceil((this.currentQuestion + 1) / this.settings.questionsPerRound);
         if (currentRound >= totalRounds) {
             // Do not advance past final round
-            this.gameState = 'overallLeaderboard';
+            this.enterOverallLeaderboard();
             broadcastState(this, 'showOverallLeaderboard');
             return;
         }
@@ -1817,7 +1851,8 @@ function serializeGame(game) {
       questionLog: Array.isArray(game.questionLog) ? game.questionLog : [],
       attachedPlaylistIds: Array.isArray(game.attachedPlaylistIds) ? game.attachedPlaylistIds : [],
       settings: game.settings,
-      createdAt: game.createdAt
+      createdAt: game.createdAt,
+      standingsRoster: Array.isArray(game.standingsRoster) ? game.standingsRoster : null
     };
   } catch (e) {
     return { error: 'serialize_failed', message: e?.message };
@@ -1985,6 +2020,14 @@ function restoreGameFromSnapshot(snap) {
     game.createdAt = s.createdAt || Date.now();
     game.hostToken = s.hostToken || game.hostToken;
     game.questionBankSource = s.questionBankSource || game.questionBankSource;
+    if (Array.isArray(s.standingsRoster) && s.standingsRoster.length) {
+      game.standingsRoster = s.standingsRoster.map((player) => ({
+        id: player.id || player.stableId || player.name,
+        stableId: player.stableId || player.id || player.name,
+        name: player.name,
+        score: Number(player.score) || 0
+      }));
+    }
     // Scores by stable ID
     if (s.scoresByStableId) {
       try { game.scoresByStableId = new Map(Object.entries(s.scoresByStableId)); } catch(_) {}
@@ -3257,7 +3300,7 @@ io.on('connection', (socket) => {
             if (currentRound >= totalRounds && game.gameState === 'roundComplete') {
                 console.log(`🏆 Final round reached, showing overall leaderboard`);
                 try {
-                    game.gameState = 'overallLeaderboard';
+                    game.enterOverallLeaderboard();
                     broadcastState(game, 'showOverallLeaderboard');
                 } catch (leaderboardError) {
                     console.error(`❌ Error showing leaderboard:`, leaderboardError);
@@ -3385,7 +3428,7 @@ io.on('connection', (socket) => {
         }
         
         console.log(`📊 Host showing overall leaderboard for game ${gameCode}`);
-        game.gameState = 'overallLeaderboard';
+        game.enterOverallLeaderboard();
         
         const state = broadcastState(game, 'showOverallLeaderboard');
         io.to(gameCode).emit('playerShowOverallLeaderboard', state);
@@ -3511,6 +3554,9 @@ io.on('connection', (socket) => {
         
         console.log(`🎮 Ending game ${gameCode} - emitting gameFinished event`);
         
+        if (!Array.isArray(game.standingsRoster) || !game.standingsRoster.length) {
+            game.lockStandingsRoster();
+        }
         game.gameState = 'finished';
         const gameState = broadcastState(game, 'gameFinished');
         console.log(`🎮 Game state before cleanup:`, gameState && gameState.gameState);

@@ -8,7 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <title>MEGASheep Display</title>
     <link rel="stylesheet" href="styles.css?v=2026-11-18T14-00-00">
-    <link rel="stylesheet" href="display-tv.css?v=2026-11-30T00-50-00">
+    <link rel="stylesheet" href="display-tv.css?v=2026-12-03T06-15-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask-nibble.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/parade-banner.png?v=2026-11-19T23-20-00">
@@ -1209,17 +1209,49 @@
             };
         }
 
-        function flockLabel(name, allNames) {
-            const full = String(name || '').trim();
-            const parts = full.split(/\s+/).filter(Boolean);
-            if (parts.length <= 1) return full;
-            const first = parts[0];
-            const firstKey = first.toLowerCase();
-            const collisions = allNames.filter((other) =>
-                String(other || '').trim().split(/\s+/)[0].toLowerCase() === firstKey
-            ).length;
-            if (collisions <= 1) return first;
-            return `${first} ${parts[parts.length - 1].charAt(0)}.`;
+        const PUBLIC_NAME_MAX = 20;
+
+        function displayPublicName(name, max = PUBLIC_NAME_MAX) {
+            const full = String(name || '').trim() || 'Sheep';
+            if (full.length <= max) return full;
+            return `${full.slice(0, Math.max(1, max - 1))}…`;
+        }
+
+        function flockLabel(name) {
+            return displayPublicName(name);
+        }
+
+        function annotateCompetitionRanks(sorted, scoreOf) {
+            const rows = Array.isArray(sorted) ? sorted : [];
+            const read = (player) => {
+                const value = scoreOf(player);
+                return Number.isFinite(Number(value)) ? Number(value) : 0;
+            };
+            const out = [];
+            for (let i = 0; i < rows.length; i += 1) {
+                const player = rows[i];
+                const score = read(player);
+                const rank = (i === 0 || score < read(rows[i - 1])) ? i + 1 : out[i - 1].rank;
+                const tieCount = rows.filter((entry) => read(entry) === score).length;
+                const tied = tieCount > 1;
+                out.push({
+                    player,
+                    rank,
+                    tied,
+                    displayRank: tied ? `T-${rank}` : String(rank)
+                });
+            }
+            return out;
+        }
+
+        function paradeRosterLabels(names) {
+            const list = Array.isArray(names) ? names : [];
+            const maxShow = 10;
+            const chipMax = 14;
+            const shown = list.slice(0, maxShow).map((name) => displayPublicName(name, chipMax));
+            const extra = list.length - maxShow;
+            if (extra > 0) shown.push(`+${extra} more`);
+            return shown;
         }
 
         const LOBBY_FIELD = { left: 2, right: 98, top: 18, bottom: 90 };
@@ -1619,7 +1651,7 @@
                 return {
                     id,
                     name: player.name || 'Sheep',
-                    label: flockLabel(player.name || 'Sheep', names),
+                    label: flockLabel(player.name || 'Sheep'),
                     gx: spot.gx,
                     gy: spot.gy,
                     px: 80,
@@ -1673,7 +1705,7 @@
                 return {
                     id,
                     name: player.name || 'Sheep',
-                    label: flockLabel(player.name || 'Sheep', names),
+                    label: flockLabel(player.name || 'Sheep'),
                     gx: spot.gx,
                     gy: spot.gy,
                     px: Math.min(rail.right, Math.max(rail.left, p.x + ((hash % 7) - 3) * 0.5 + (((hash >> 8) % 5) - 2) * 0.22)),
@@ -1709,7 +1741,7 @@
             return {
                 id: player.stableId || player.id || player.name,
                 name: player.name || 'Sheep',
-                label: flockLabel(player.name || 'Sheep', names),
+                label: flockLabel(player.name || 'Sheep'),
                 score: Number(player.score) || 0,
                 named,
                 paradeWait: !!extra.paradeWait,
@@ -2060,7 +2092,7 @@
                 return {
                     id: player.stableId || player.id || player.name,
                     name: player.name || 'Sheep',
-                    label: flockLabel(player.name || 'Sheep', names),
+                    label: flockLabel(player.name || 'Sheep'),
                     score: Number(player.score) || 0,
                     gx: Math.min(RESULTS_NEAR.right, Math.max(RESULTS_NEAR.left, g.x + ((hash % 5) - 2) * 0.4)),
                     gy: Math.min(RESULTS_NEAR.y, Math.max(RESULTS_FAR.y, g.y + (((hash >> 3) % 5) - 2) * 0.35)),
@@ -2100,7 +2132,7 @@
                 return {
                     id: player.stableId || player.id || player.name,
                     name: player.name || 'Sheep',
-                    label: flockLabel(player.name || 'Sheep', names),
+                    label: flockLabel(player.name || 'Sheep'),
                     gx: Math.min(56, Math.max(3, g.x + ((hash % 7) - 3) * 0.35)),
                     gy: Math.min(90, Math.max(46, g.y + (((hash >> 3) % 5) - 2) * 0.7)),
                     px: Math.min(95, Math.max(66, p.x + ((hash % 5) - 2) * 0.2)),
@@ -5061,15 +5093,15 @@
 
         function tvRankRowsHtml(players, startAt, options) {
             const rows = players || [];
-            const names = options && options.short ? rows.map((player) => player.name || 'Sheep') : null;
-            return rows.map((player, index) => {
-                const rank = (startAt || 0) + index + 1;
-                const label = names ? flockLabel(player.name || 'Sheep', names) : player.name;
+            const offset = Number(startAt) || 0;
+            const annotated = annotateCompetitionRanks(rankedPlayers(rows), (player) => Number(player.score) || 0);
+            return annotated.slice(offset).map((entry) => {
+                const label = displayPublicName(entry.player.name || 'Sheep');
                 return `
-                    <li class="tv-rank-row${rank <= 3 ? ` is-${rank}` : ''}">
-                        <span class="tv-rank-n">${rank}</span>
+                    <li class="tv-rank-row${entry.rank <= 3 ? ` is-${entry.rank}` : ''}${entry.tied ? ' is-tied' : ''}">
+                        <span class="tv-rank-n">${entry.displayRank}</span>
                         <span class="tv-rank-name">${escapeDisplayText(label)}</span>
-                        <span class="tv-rank-pts">${Number(player.score) || 0}</span>
+                        <span class="tv-rank-pts">${Number(entry.player.score) || 0}</span>
                     </li>
                 `;
             }).join('');
@@ -5367,7 +5399,7 @@
             if (faceWord) window.requestAnimationFrame(() => fitBannerAnswer(faceWord));
             const roster = el.querySelector('.tv-banner-roster');
             if (roster) {
-                const html = extras.map((name) => `<span>${escapeDisplayText(name)}</span>`).join('');
+                const html = paradeRosterLabels(extras).map((name) => `<span>${escapeDisplayText(name)}</span>`).join('');
                 if (roster.innerHTML !== html) roster.innerHTML = html;
             }
             if (!wait) el.classList.remove('is-parade-wait');
@@ -5611,24 +5643,26 @@
         }
 
         function tvPodiumHtml(sorted) {
+            const ranked = annotateCompetitionRanks(rankedPlayers(sorted || []), (player) => Number(player.score) || 0);
             const spots = [
-                { player: sorted[1], place: 2 },
-                { player: sorted[0], place: 1 },
-                { player: sorted[2], place: 3 }
+                { entry: ranked[1], place: 2 },
+                { entry: ranked[0], place: 1 },
+                { entry: ranked[2], place: 3 }
             ];
             return `
                 <div class="tv-podium">
-                    ${spots.map(({ player, place }) => {
-                        if (!player) return `<div class="tv-podium-spot is-${place}"></div>`;
+                    ${spots.map(({ entry, place }) => {
+                        if (!entry) return `<div class="tv-podium-spot is-${place}"></div>`;
+                        const player = entry.player;
                         const coat = sheepCoatOf(player);
                         return `
-                            <div class="tv-podium-spot is-${place}">
+                            <div class="tv-podium-spot is-${place}${entry.tied ? ' is-tied' : ''}">
                                 <figure class="tv-ewe" data-coat="${coat}" data-mood="idle" aria-hidden="true">
                                     ${EWE_ART}
                                 </figure>
                                 <div class="tv-crate">
-                                    <span class="tv-crate-place">${place}</span>
-                                    <p class="tv-podium-name">${escapeDisplayText(player.name)}</p>
+                                    <span class="tv-crate-place">${entry.displayRank}</span>
+                                    <p class="tv-podium-name">${escapeDisplayText(displayPublicName(player.name))}</p>
                                     <b class="tv-crate-score">${Number(player.score) || 0}</b>
                                 </div>
                             </div>

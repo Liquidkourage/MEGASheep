@@ -3149,7 +3149,7 @@ function paintPlayerLobbyFlock(players) {
         const mine = String(player.name || '').toLowerCase() === myName || player.id === (typeof socket !== 'undefined' && socket && socket.id);
         el.classList.toggle('is-you', !!mine);
         const tag = el.querySelector('figcaption');
-        if (tag) tag.textContent = player.name || 'Sheep';
+        if (tag) tag.textContent = displayPublicName(player.name || 'Sheep');
         if (created) born.push(el);
     });
     born.forEach((el) => {
@@ -4051,6 +4051,46 @@ function escapePlayer(value) {
         .replace(/"/g, '&quot;');
 }
 
+const PUBLIC_NAME_MAX = 20;
+
+function displayPublicName(name, max = PUBLIC_NAME_MAX) {
+    const full = String(name || '').trim() || 'Sheep';
+    if (full.length <= max) return full;
+    return `${full.slice(0, Math.max(1, max - 1))}…`;
+}
+
+function annotateCompetitionRanks(sorted, scoreOf) {
+    const rows = Array.isArray(sorted) ? sorted : [];
+    const read = (player) => {
+        const value = scoreOf(player);
+        return Number.isFinite(Number(value)) ? Number(value) : 0;
+    };
+    const out = [];
+    for (let i = 0; i < rows.length; i += 1) {
+        const player = rows[i];
+        const score = read(player);
+        const rank = (i === 0 || score < read(rows[i - 1])) ? i + 1 : out[i - 1].rank;
+        const tieCount = rows.filter((entry) => read(entry) === score).length;
+        const tied = tieCount > 1;
+        out.push({
+            player,
+            rank,
+            tied,
+            displayRank: tied ? `T-${rank}` : String(rank)
+        });
+    }
+    return out;
+}
+
+function rankPlayersForBoard(list) {
+    const sorted = (Array.isArray(list) ? list : []).slice().sort((a, b) => {
+        const diff = playerPtsOf(b) - playerPtsOf(a);
+        if (diff) return diff;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+    return annotateCompetitionRanks(sorted, playerPtsOf);
+}
+
 function playerScoreOf(player) {
     if (!player) return 0;
     const fromPlayer = Number(player.score);
@@ -4084,15 +4124,15 @@ function playerEweMarkHtml(player, extra) {
     </figure>`;
 }
 
-function playerPodiumSpotHtml(player, place, myName) {
-    if (!player) return `<div class="player-podium-spot is-${place} is-empty" aria-hidden="true"></div>`;
+function playerPodiumSpotHtml(player, placeLabel, placeNum, myName) {
+    if (!player) return `<div class="player-podium-spot is-${placeNum} is-empty" aria-hidden="true"></div>`;
     const mine = playerIsMine(player, myName);
     const pts = playerPtsOf(player);
-    return `<div class="player-podium-spot is-${place}${mine ? ' is-you' : ''}">
-        ${playerEweMarkHtml(player, { hero: place === 1, delay: `${place * 0.08}s` })}
+    return `<div class="player-podium-spot is-${placeNum}${mine ? ' is-you' : ''}">
+        ${playerEweMarkHtml(player, { hero: placeNum === 1, delay: `${placeNum * 0.08}s` })}
         <div class="player-crate">
-            <span class="player-crate-place">${place}</span>
-            <p class="player-crate-name">${escapePlayer(player.name || 'Sheep')}</p>
+            <span class="player-crate-place">${escapePlayer(placeLabel)}</span>
+            <p class="player-crate-name">${escapePlayer(displayPublicName(player.name))}</p>
             <b class="player-crate-score">${pts}</b>
         </div>
     </div>`;
@@ -4107,45 +4147,54 @@ function playerYouMetaHtml(pts, youMeta) {
     return `<span class="player-you-total">${escapePlayer(labeled)}</span>`;
 }
 
-function playerYouStripHtml(player, rank, pts, extra) {
+function playerYouStripHtml(player, rankLabel, pts, extra) {
     const meta = playerYouMetaHtml(pts, extra && extra.youMeta);
-    return `<section class="player-board-you" aria-label="Your standing, rank ${rank}">
+    return `<section class="player-board-you" aria-label="Your standing, rank ${rankLabel}">
         ${playerEweMarkHtml(player, { hero: true })}
-        <p class="player-you-rank">#${rank}</p>
+        <p class="player-you-rank">#${escapePlayer(rankLabel)}</p>
         <div class="player-you-copy">
-            <p class="player-you-name">${escapePlayer(player.name || 'Sheep')}</p>
+            <p class="player-you-name">${escapePlayer(displayPublicName(player.name))}</p>
             ${meta}
         </div>
         <b class="player-you-score">${pts}</b>
     </section>`;
 }
 
-function playerBoardRowHtml(player, rank, pts, mine) {
-    return `<div class="player-board-row ${playerBoardPlace(rank)}${mine ? ' is-you' : ''}">
-        <span class="player-board-rank">${rank}</span>
-        <p class="player-board-name">${escapePlayer(player.name || 'Sheep')}</p>
+function playerBoardRowHtml(player, rankLabel, rankNum, pts, mine) {
+    return `<div class="player-board-row ${playerBoardPlace(rankNum)}${mine ? ' is-you' : ''}">
+        <span class="player-board-rank">${escapePlayer(rankLabel)}</span>
+        <p class="player-board-name">${escapePlayer(displayPublicName(player.name))}</p>
         <b class="player-board-pts">${pts}</b>
     </div>`;
 }
 
 function playerBoardHtml(ranked, extras) {
     const extra = extras || {};
-    const list = Array.isArray(ranked) ? ranked : [];
+    const annotated = rankPlayersForBoard(Array.isArray(ranked) ? ranked : []);
     const myName = String(extra.myName || sessionStorage.getItem('playerName') || currentPlayerName || '').toLowerCase();
-    const you = list.find((player) => playerIsMine(player, myName));
-    const youRank = you ? list.indexOf(you) + 1 : 0;
-    const youPts = you ? playerPtsOf(you) : 0;
+    const youEntry = annotated.find((entry) => playerIsMine(entry.player, myName));
+    const youPts = youEntry ? playerPtsOf(youEntry.player) : 0;
     const podium = `<div class="player-podium">${[
-        { player: list[1], place: 2 },
-        { player: list[0], place: 1 },
-        { player: list[2], place: 3 }
-    ].map(({ player, place }) => playerPodiumSpotHtml(player, place, myName)).join('')}</div>`;
-    const youCard = (you && youRank > 3) ? playerYouStripHtml(you, youRank, youPts, extra) : '';
-    const rest = list.slice(3);
-    const rows = rest.map((player, index) => {
-        const rank = index + 4;
-        return playerBoardRowHtml(player, rank, playerPtsOf(player), playerIsMine(player, myName));
-    }).join('');
+        { entry: annotated[1], place: 2 },
+        { entry: annotated[0], place: 1 },
+        { entry: annotated[2], place: 3 }
+    ].map(({ entry, place }) => playerPodiumSpotHtml(
+        entry && entry.player,
+        entry ? entry.displayRank : String(place),
+        place,
+        myName
+    )).join('')}</div>`;
+    const youCard = (youEntry && youEntry.rank > 3)
+        ? playerYouStripHtml(youEntry.player, youEntry.displayRank, youPts, extra)
+        : '';
+    const rest = annotated.slice(3);
+    const rows = rest.map((entry) => playerBoardRowHtml(
+        entry.player,
+        entry.displayRank,
+        entry.rank,
+        playerPtsOf(entry.player),
+        playerIsMine(entry.player, myName)
+    )).join('');
     const rowCount = Math.max(1, Math.ceil(rest.length / 2));
     const kind = extra.kind ? ` is-${extra.kind}` : '';
     const titleText = extra.title || 'Bleat-erboard';
@@ -4231,7 +4280,14 @@ function displayRoundResults() {
     })) : [];
 
     const playersBefore = playersAfter.map(p => ({ name: p.name, totalBefore: Math.max(0, p.totalAfter - p.roundDelta) }));
-    const rankAfterList = [...playersAfter].sort((a,b) => b.totalAfter - a.totalAfter).map((p, idx) => ({ name: p.name, id: p.id, rank: idx + 1, total: p.totalAfter }));
+    const rankAfterSorted = [...playersAfter].sort((a, b) => b.totalAfter - a.totalAfter);
+    const rankAfterList = annotateCompetitionRanks(rankAfterSorted, (p) => p.totalAfter).map((entry) => ({
+        name: entry.player.name,
+        id: entry.player.id,
+        rank: entry.rank,
+        displayRank: entry.displayRank,
+        total: entry.player.totalAfter
+    }));
     const rankBeforeList = [...playersBefore].sort((a,b) => b.totalBefore - a.totalBefore).map((p, idx) => ({ name: p.name, rank: idx + 1, total: p.totalBefore }));
 
     const myAfter = rankAfterList.find(p => p.name.toLowerCase() === myName.toLowerCase());
@@ -4291,13 +4347,12 @@ function displayRoundResults() {
         return;
     }
 
-    const leaderboardRows = rankAfterList.map((p, index) => {
-        const rank = index + 1;
+    const leaderboardRows = rankAfterList.map((p) => {
         const mineClass = p.name.toLowerCase() === myName.toLowerCase() ? ' mine' : '';
         return `
             <div class="score-item single-line${mineClass}">
-                <span class="rank-badge">#${rank}</span>
-                <span class="player-name center-name">${p.name}</span>
+                <span class="rank-badge">#${escapePlayer(p.displayRank || p.rank)}</span>
+                <span class="player-name center-name">${escapePlayer(displayPublicName(p.name))}</span>
                 <span class="score-chip">${p.total} pts</span>
             </div>
         `;
@@ -4602,19 +4657,18 @@ function showScoresModal() {
     // Populate scores list
     scoresList.innerHTML = '';
     if (gameState.players) {
-        const ranked = gameState.players.slice().sort((a, b) => playerScoreOf(b) - playerScoreOf(a))
-            .map((player) => ({ ...player, total: playerScoreOf(player) }));
+        const ranked = gameState.players.slice().map((player) => ({ ...player, total: playerScoreOf(player) }));
         if (IS_PLAYER_ROUTE) {
             scoresList.innerHTML = playerBoardHtml(ranked, { title: 'Bleat-erboard' });
             revealPlayerBoardYou(scoresList);
         } else {
-            ranked.forEach((player, index) => {
+            rankPlayersForBoard(ranked).forEach((entry) => {
                 const scoreItem = document.createElement('div');
-                const isMe = String(player.name || '').toLowerCase() === String(sessionStorage.getItem('playerName') || '').toLowerCase();
+                const isMe = String(entry.player.name || '').toLowerCase() === String(sessionStorage.getItem('playerName') || '').toLowerCase();
                 scoreItem.className = 'score-item single-line' + (isMe ? ' mine' : '');
                 scoreItem.innerHTML = `
-                    <span class="player-name">${index + 1}. ${player.name}</span>
-                    <span class="player-score">${player.total} points</span>
+                    <span class="player-name">${escapePlayer(entry.displayRank)}. ${escapePlayer(displayPublicName(entry.player.name))}</span>
+                    <span class="player-score">${entry.player.total} points</span>
                 `;
                 scoresList.appendChild(scoreItem);
             });
