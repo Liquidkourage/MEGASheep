@@ -8,7 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <title>MEGASheep Display</title>
     <link rel="stylesheet" href="styles.css?v=2026-11-18T14-00-00">
-    <link rel="stylesheet" href="display-tv.css?v=2026-12-03T06-15-00">
+    <link rel="stylesheet" href="display-tv.css?v=2026-12-03T06-22-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask-nibble.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/parade-banner.png?v=2026-11-19T23-20-00">
@@ -5655,9 +5655,13 @@
                         if (!entry) return `<div class="tv-podium-spot is-${place}"></div>`;
                         const player = entry.player;
                         const coat = sheepCoatOf(player);
+                        const winnerFx = place === 1
+                            ? `<div class="tv-fleece-fx" aria-hidden="true"><div class="tv-fleece-burst"></div><div class="tv-fleece-crown"></div></div>`
+                            : '';
                         return `
-                            <div class="tv-podium-spot is-${place}${entry.tied ? ' is-tied' : ''}">
-                                <figure class="tv-ewe" data-coat="${coat}" data-mood="idle" aria-hidden="true">
+                            <div class="tv-podium-spot is-${place}${entry.tied ? ' is-tied' : ''}${place === 1 ? ' is-winner-spot' : ''}" data-winner-name="${place === 1 ? escapeDisplayText(player.name || '') : ''}">
+                                ${winnerFx}
+                                <figure class="tv-ewe" data-coat="${coat}" data-mood="idle" data-name="${escapeDisplayText(player.name || '')}" aria-hidden="true">
                                     ${EWE_ART}
                                 </figure>
                                 <div class="tv-crate">
@@ -5957,6 +5961,61 @@
             showOverallLeaderboardScreen(gameState);
         }
 
+        let goldenFleeceGen = 0;
+
+        function winnerEntries(players) {
+            const ranked = annotateCompetitionRanks(
+                rankedPlayers(players || []),
+                (player) => Number(player.score) || 0
+            );
+            const tops = ranked.filter((entry) => entry.rank === 1);
+            if (!tops.length) return [];
+            const topScore = Number(tops[0].player && tops[0].player.score) || 0;
+            return tops.filter((entry) => (Number(entry.player && entry.player.score) || 0) === topScore);
+        }
+
+        function winnerNameKeys(players) {
+            return new Set(
+                winnerEntries(players).map((entry) => String(entry.player && entry.player.name || '').toLowerCase().trim()).filter(Boolean)
+            );
+        }
+
+        function crownGoldenFleece(ewe) {
+            if (!ewe || ewe.classList.contains('is-golden-fleece')) return;
+            ewe.classList.add('is-golden-fleece');
+            ewe.dataset.coat = 'fleece';
+        }
+
+        function armGoldenFleeceCelebration(players) {
+            const gen = goldenFleeceGen += 1;
+            const keys = winnerNameKeys(players);
+            if (!keys.size) return;
+            window.setTimeout(() => {
+                if (gen !== goldenFleeceGen || !document.querySelector('.tv-final')) return;
+                const spot = document.querySelector('.tv-podium-spot.is-winner-spot');
+                const podiumEwe = spot && spot.querySelector('.tv-ewe');
+                const fair = document.querySelector('.tv-final .tv-fair');
+                if (spot) spot.classList.add('is-fleece-crowning');
+                if (fair) fair.classList.add('is-fleece-cheer');
+                window.setTimeout(() => {
+                    if (gen !== goldenFleeceGen || !document.querySelector('.tv-final')) return;
+                    if (podiumEwe) crownGoldenFleece(podiumEwe);
+                    if (spot) {
+                        spot.classList.remove('is-fleece-crowning');
+                        spot.classList.add('is-fleece-crowned');
+                    }
+                    document.querySelectorAll('.tv-final .tv-flock .tv-ewe').forEach((ewe) => {
+                        const key = String(ewe.dataset.name || '').toLowerCase().trim();
+                        if (keys.has(key)) crownGoldenFleece(ewe);
+                    });
+                    window.setTimeout(() => {
+                        if (gen !== goldenFleeceGen) return;
+                        if (fair) fair.classList.remove('is-fleece-cheer');
+                    }, 4200);
+                }, 1250);
+            }, 520);
+        }
+
         function showOverallLeaderboardScreen(gameStateData) {
             if (gameStateData) gameState = gameStateData;
             const players = rankedPlayers(gameState && gameState.players);
@@ -5973,6 +6032,7 @@
             `, players);
             mountRankSign();
             armBoardScroll('finalRankBoard', players.length);
+            armGoldenFleeceCelebration(players);
         }
         
         function generatePodium(sortedPlayers) {

@@ -3346,6 +3346,7 @@ html, body {
     align-items: center;
     justify-content: flex-end;
     min-width: 0;
+    position: relative;
 }
 
 .tv-podium-name {
@@ -3743,4 +3744,160 @@ html, body {
 
 .tv-final .tv-sky-name img {
     filter: drop-shadow(0 0 18px rgba(255, 210, 110, 0.35));
+}
+
+/* Golden Fleece — championship winner upgrade */
+@keyframes tv-fleece-glow {
+    0%, 100% {
+        filter: sepia(0.42) saturate(2.35) hue-rotate(6deg) brightness(1.14) contrast(1.04)
+            drop-shadow(0 0 calc(0.45 * var(--vw)) rgba(255, 198, 72, 0.55));
+    }
+    50% {
+        filter: sepia(0.52) saturate(2.85) hue-rotate(12deg) brightness(1.26) contrast(1.06)
+            drop-shadow(0 0 calc(0.95 * var(--vw)) rgba(255, 228, 140, 0.88));
+    }
+}
+
+@keyframes tv-fleece-crown-rise {
+    0% { transform: none; }
+    42% { transform: translateY(-5%) scale(1.07); }
+    100% { transform: none; }
+}
+
+@keyframes tv-fleece-burst {
+    0% {
+        opacity: 0;
+        transform: translateX(-50%) scale(0.35);
+        box-shadow:
+            0 0 0 0 rgba(255, 214, 110, 0.85),
+            0 0 0 0 rgba(255, 236, 176, 0.55);
+    }
+    35% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        transform: translateX(-50%) scale(1.65);
+        box-shadow:
+            0 0 calc(2.4 * var(--vw)) calc(0.55 * var(--vw)) rgba(255, 210, 100, 0),
+            0 0 calc(1.4 * var(--vw)) calc(0.25 * var(--vw)) rgba(255, 244, 200, 0);
+    }
+}
+
+@keyframes tv-fleece-crown-pop {
+    0% {
+        opacity: 0;
+        transform: translateX(-50%) scale(0.2) rotate(-8deg);
+    }
+    70% {
+        opacity: 1;
+        transform: translateX(-50%) scale(1.08) rotate(4deg);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(-50%) scale(1) rotate(0deg);
+    }
+}
+
+@keyframes tv-fair-fleece-twinkle {
+    0%, 100% {
+        filter: brightness(1);
+        box-shadow:
+            0 0 calc(0.7 * var(--vw)) calc(0.18 * var(--vw)) rgba(255, 214, 110, 0.7),
+            0 0 calc(1.8 * var(--vw)) rgba(255, 196, 80, 0.4);
+    }
+    50% {
+        filter: brightness(1.35);
+        box-shadow:
+            0 0 calc(1.1 * var(--vw)) calc(0.35 * var(--vw)) rgba(255, 232, 150, 0.95),
+            0 0 calc(2.6 * var(--vw)) rgba(255, 210, 110, 0.72);
+    }
+}
+
+.tv-fleece-fx {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    bottom: calc(20 * var(--vh));
+    height: calc(44 * var(--vh));
+    pointer-events: none;
+    z-index: 6;
+}
+
+.tv-fleece-burst {
+    position: absolute;
+    left: 50%;
+    bottom: 38%;
+    width: calc(2.4 * var(--vw));
+    height: calc(2.4 * var(--vw));
+    margin: 0;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    background: radial-gradient(circle, rgba(255, 236, 176, 0.95) 0%, rgba(255, 196, 80, 0.55) 38%, transparent 72%);
+    opacity: 0;
+}
+
+.tv-podium-spot.is-fleece-crowning .tv-fleece-burst {
+    animation: tv-fleece-burst 1.15s ease-out forwards;
+}
+
+.tv-fleece-crown {
+    position: absolute;
+    left: 50%;
+    bottom: 56%;
+    width: calc(4.2 * var(--vw));
+    height: calc(9 * var(--vh));
+    transform: translateX(-50%) scale(0);
+    opacity: 0;
+    background: url("sprites/parade-pennant-gold.png?v=2026-11-22T09-22-00") center bottom / contain no-repeat;
+    filter: drop-shadow(0 calc(0.35 * var(--vh)) calc(0.55 * var(--vh)) rgba(0, 0, 0, 0.35));
+}
+
+.tv-podium-spot.is-fleece-crowned .tv-fleece-crown {
+    animation: tv-fleece-crown-pop 0.75s cubic-bezier(0.2, 1.05, 0.25, 1) 0.08s forwards;
+}
+
+.tv-podium-spot.is-fleece-crowning .tv-ewe {
+    animation: tv-fleece-crown-rise 1.05s cubic-bezier(0.22, 0.82, 0.24, 1) forwards;
+}
+
+.tv-ewe.is-golden-fleece .tv-ewe-strip,
+.tv-ewe[data-coat="fleece"]:not(.tv-dog) .tv-ewe-strip {
+    animation: eweIdle 0.4s steps(11) infinite, tv-fleece-glow 2.4s ease-in-out infinite;
+    animation-delay: var(--idle, 0s), 0s;
+}
+
+.tv-ewe.is-golden-fleece .tv-ewe-art::after,
+.tv-ewe[data-coat="fleece"]:not(.tv-dog) .tv-ewe-art::after {
+    content: "";
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    bottom: 10%;
+    height: 58%;
+    border-radius: 48% 48% 36% 36%;
+    background:
+        radial-gradient(ellipse 80% 70% at 50% 24%, rgba(255, 248, 210, 0.55), transparent 68%),
+        linear-gradient(180deg, rgba(244, 197, 107, 0.42) 0%, rgba(200, 138, 34, 0.28) 72%, transparent 100%);
+    pointer-events: none;
+    z-index: -1;
+    mix-blend-mode: screen;
+}
+
+.tv-podium-spot.is-fleece-crowned.is-1 .tv-crate {
+    box-shadow:
+        0 0 calc(1.1 * var(--vw)) rgba(255, 214, 110, 0.45),
+        inset 0 0 calc(0.35 * var(--vw)) rgba(255, 236, 176, 0.35);
+}
+
+.tv-fair.is-fleece-cheer .tv-fair-lights i:nth-child(odd) {
+    animation: tv-fair-fleece-twinkle 0.85s ease-in-out infinite alternate;
+}
+
+.tv-fair.is-fleece-cheer .tv-fair-lights i:nth-child(even) {
+    animation: tv-fair-fleece-twinkle 0.85s ease-in-out infinite alternate-reverse;
+}
+
+.tv-final .tv-flock .tv-ewe.is-golden-fleece {
+    z-index: 18;
 }
