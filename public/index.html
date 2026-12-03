@@ -52,6 +52,7 @@
                             <label for="gameCode">Game Code</label>
                             <input type="text" id="gameCode" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" required autocomplete="one-time-code" enterkeyhint="next" aria-describedby="playerJoinHint">
                         </div>
+                        <div id="lk-account-slot" hidden data-lk-name-field="#playerName"></div>
                         <div class="form-group">
                             <label for="playerName">Your name</label>
                             <input type="text" id="playerName" placeholder="Name on your nametag" required autocomplete="nickname" autocapitalize="words" maxlength="24" enterkeyhint="go">
@@ -260,6 +261,8 @@
       <span class="keep-awake-label">Off</span>
     </button>
 
+    <script src="/lk-config.js"></script>
+    <script src="lk-account.js?v=2026-12-03T06-50-00"></script>
     <script src="apply-state.js?v=2026-11-23T23-40-00"></script>
     <script src="connect.js?v=2026-11-23T23-40-00"></script>
     <script src="answer-match.js?v=2026-12-03T06-30-00"></script>

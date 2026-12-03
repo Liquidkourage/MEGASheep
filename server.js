@@ -1746,6 +1746,13 @@ function normalizeText(text) {
 
 
 // Routes
+app.get('/lk-config.js', (req, res) => {
+    const url = String(process.env.LK_ACCOUNTS_URL || '').trim().replace(/\/$/, '');
+    res.type('application/javascript');
+    res.set('Cache-Control', 'no-store');
+    res.send(`window.LK_ACCOUNTS_URL=${JSON.stringify(url)};`);
+});
+
 app.get('/health', async (req, res) => {
     const bank = await getQuestionBank(false);
     res.status(200).json({
