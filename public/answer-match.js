@@ -22,6 +22,15 @@
         return normalizeAnswer(text).split(' ').filter(Boolean);
     }
 
+    const LEADING_ARTICLES = new Set(['a', 'an', 'the']);
+
+    function stripLeadingArticles(text) {
+        const parts = tokens(text);
+        let i = 0;
+        while (i < parts.length && LEADING_ARTICLES.has(parts[i])) i += 1;
+        return parts.slice(i).join(' ').trim();
+    }
+
     function isPluralPair(a, b) {
         const short = a.length <= b.length ? a : b;
         const long = a.length <= b.length ? b : a;
@@ -73,7 +82,17 @@
         if (!a || !b) return 0;
         if (a === b) return 100;
         if (isPluralPair(a, b)) return 96;
+
+        const aCore = stripLeadingArticles(a);
+        const bCore = stripLeadingArticles(b);
+        if (aCore && bCore && aCore === bCore) return 98;
+        if (aCore === b || bCore === a) return 96;
+
         if (hasWholeWord(a, b) || hasWholeWord(b, a)) return 92;
+        if (aCore && bCore) {
+            const c = fuzzyConfidence(aCore, bCore);
+            if (c) return c;
+        }
         return fuzzyConfidence(a, b);
     }
 
@@ -84,6 +103,7 @@
     return {
         STRONG_MIN,
         normalizeAnswer,
+        stripLeadingArticles,
         answerConfidence,
         isStrongMatch
     };

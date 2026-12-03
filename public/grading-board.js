@@ -1323,23 +1323,34 @@
             return { bestMatch, bestConfidence };
         }
 
-        function correctBucketDropZoneFor(name) {
-            if (!name) return null;
+        function resolveCorrectBucketForGuess(guessName) {
+            if (!guessName) return null;
             try { ensureCorrectBucketsExist(); } catch (_) {}
-            const slug = String(name).toLowerCase().replace(/\s+/g, '-');
-            const bucket = document.getElementById(`bucket-${slug}`);
-            if (bucket) return bucket.querySelector('.answer-items');
-            const dataBucket = `correct_${String(name).toLowerCase().replace(/\s+/g, '_')}`;
-            const zone = document.querySelector(`#correctAnswers .answer-items[data-bucket="${dataBucket}"]`);
-            if (zone) return zone;
-            const wanted = normalizeAnswerText(name);
-            for (const itemZone of document.querySelectorAll('#correctAnswers .answer-items')) {
-                const id = itemZone.dataset.bucket || '';
-                if (normalizeAnswerText(id.replace(/^correct_/, '').replace(/_/g, ' ')) === wanted) {
-                    return itemZone;
+            let bucket = findCorrectBucketForName(guessName);
+            if (bucket) return bucket;
+
+            const officials = officialCorrectNames();
+            let bestOfficial = null;
+            let bestConf = 0;
+            officials.forEach((official) => {
+                const conf = calculateSemanticConfidence(guessName, official);
+                if (conf > bestConf) {
+                    bestConf = conf;
+                    bestOfficial = official;
                 }
+            });
+            if (bestOfficial && bestConf >= GUESS_ACCEPT_MIN) {
+                bucket = findCorrectBucketForName(bestOfficial);
+                if (bucket) return bucket;
             }
-            return null;
+
+            const slug = String(guessName).toLowerCase().replace(/\s+/g, '-');
+            return document.getElementById(`bucket-${slug}`);
+        }
+
+        function correctBucketDropZoneFor(name) {
+            const bucket = resolveCorrectBucketForGuess(name);
+            return bucket ? bucket.querySelector('.answer-items') : null;
         }
 
         function escapeGradeText(text) {
@@ -1486,26 +1497,20 @@
                 showToast('No strong guessed bucket for this answer', 'info');
                 return false;
             }
-            const dropZone = correctBucketDropZoneFor(guess.bestMatch);
-            if (!dropZone) {
+            const bucket = resolveCorrectBucketForGuess(guess.bestMatch);
+            if (!bucket) {
                 showToast(`No bucket for "${guess.bestMatch}"`, 'info');
                 return false;
             }
-            dropZone.appendChild(chip);
-            const bucket = dropZone.closest('.answer-bucket');
-            if (!keepInboxCorrectCollapsed(bucket, dropZone) && dropZone.classList.contains('collapsed')) {
-                dropZone.classList.remove('collapsed');
-                const toggle = bucket?.querySelector('.bucket-toggle');
-                if (toggle) toggle.classList.remove('collapsed');
-                if (bucket) bucket.classList.add('is-open');
+            const moved = moveChipToBucket(chip, bucket);
+            if (!moved) {
+                showToast(`Could not file into "${guess.bestMatch}"`, 'error');
+                return false;
             }
-            updateConfidenceForMovedElement(chip, dropZone);
-            mergeIdenticalAnswerChipsIn(dropZone);
             mergeIdenticalAnswerChipsEverywhere();
-            updateCountBadges();
-            autoSave();
             chip.style.background = 'rgba(76, 175, 80, 0.35)';
             setTimeout(() => { chip.style.background = ''; }, 700);
+            showToast(`Filed as "${guess.bestMatch}"`, 'info');
             console.log(`✅ Double-click filed "${chipAnswerText(chip)}" as "${guess.bestMatch}"`);
             return true;
         }

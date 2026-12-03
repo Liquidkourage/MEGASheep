@@ -11,7 +11,9 @@ function testExactAndClose() {
 
 function testWholeWordNotSubstring() {
     assert.strictEqual(match.answerConfidence('billy goat', 'goat'), 92);
-    assert.strictEqual(match.answerConfidence('the godfather', 'godfather'), 92);
+    assert.strictEqual(match.answerConfidence('the godfather', 'godfather'), 98);
+    assert.strictEqual(match.answerConfidence('King and I', 'The King and I'), 98);
+    assert.ok(match.isStrongMatch('King and I', 'The King and I'));
     assert.strictEqual(match.answerConfidence('pop', 'popcorn'), 0);
     assert.strictEqual(match.answerConfidence('pine', 'pineapple'), 0);
     assert.strictEqual(match.answerConfidence('cat', 'catch'), 0);
