@@ -82,6 +82,61 @@ async function initPostgres() {
             PRIMARY KEY (playlist_id, question_id)
         );
         CREATE INDEX IF NOT EXISTS playlist_items_question ON playlist_items (question_id);
+        CREATE TABLE IF NOT EXISTS player_accounts (
+            player_id TEXT PRIMARY KEY,
+            display_name TEXT,
+            first_seen_at TIMESTAMPTZ DEFAULT NOW(),
+            last_seen_at TIMESTAMPTZ DEFAULT NOW(),
+            games_played INT NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS game_archives (
+            game_code TEXT PRIMARY KEY,
+            host_name TEXT,
+            phase TEXT,
+            ended_at TIMESTAMPTZ DEFAULT NOW(),
+            question_count INT NOT NULL DEFAULT 0,
+            player_count INT NOT NULL DEFAULT 0,
+            payload JSONB
+        );
+        CREATE TABLE IF NOT EXISTS game_player_stats (
+            game_code TEXT NOT NULL,
+            player_id TEXT NOT NULL,
+            player_name TEXT,
+            final_score INT NOT NULL DEFAULT 0,
+            points_lost_to_nemeses NUMERIC(10, 2) NOT NULL DEFAULT 0,
+            PRIMARY KEY (game_code, player_id)
+        );
+        CREATE INDEX IF NOT EXISTS game_player_stats_player ON game_player_stats (player_id, game_code DESC);
+        CREATE TABLE IF NOT EXISTS player_question_records (
+            id SERIAL PRIMARY KEY,
+            game_code TEXT NOT NULL,
+            question_index INT NOT NULL,
+            player_id TEXT NOT NULL,
+            player_name TEXT,
+            answer_text TEXT,
+            points INT NOT NULL DEFAULT 0,
+            category TEXT,
+            recorded_at TIMESTAMPTZ DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS player_question_records_player ON player_question_records (player_id, game_code DESC);
+        CREATE UNIQUE INDEX IF NOT EXISTS player_question_records_uniq
+            ON player_question_records (game_code, question_index, player_id);
+        CREATE TABLE IF NOT EXISTS nemesis_events (
+            id SERIAL PRIMARY KEY,
+            game_code TEXT NOT NULL,
+            question_index INT NOT NULL,
+            victim_id TEXT NOT NULL,
+            victim_name TEXT,
+            nemesis_id TEXT NOT NULL,
+            nemesis_name TEXT,
+            shared_answer TEXT,
+            points_taken NUMERIC(10, 2) NOT NULL DEFAULT 0,
+            victim_points INT NOT NULL DEFAULT 0,
+            solo_points INT NOT NULL DEFAULT 0,
+            overlap_count INT NOT NULL DEFAULT 0,
+            recorded_at TIMESTAMPTZ DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS nemesis_events_victim ON nemesis_events (victim_id, game_code DESC);
     `);
     return true;
 }
@@ -357,6 +412,169 @@ async function listPostgresSnapshots(gameCode) {
     }
 }
 
+async function persistGameArchiveRows(archive) {
+    const p = await ensurePool();
+    if (!p || !archive || !archive.gameCode) throw new Error('missing archive');
+    const client = await p.connect();
+    const at = new Date().toISOString();
+    try {
+        await client.query('BEGIN');
+        await client.query(
+            `INSERT INTO game_archives (game_code, host_name, phase, ended_at, question_count, player_count, payload)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
+             ON CONFLICT (game_code) DO UPDATE SET
+                host_name = EXCLUDED.host_name,
+                phase = EXCLUDED.phase,
+                ended_at = EXCLUDED.ended_at,
+                question_count = EXCLUDED.question_count,
+                player_count = EXCLUDED.player_count,
+                payload = EXCLUDED.payload`,
+            [
+                archive.gameCode,
+                archive.hostName,
+                archive.phase,
+                at,
+                archive.questionCount || 0,
+                archive.playerCount || 0,
+                JSON.stringify({
+                    questionCount: archive.questionCount,
+                    nemesisSummaries: archive.nemesisSummaries
+                })
+            ]
+        );
+
+        for (const player of archive.playerStats || []) {
+            const prior = await client.query(
+                'SELECT 1 FROM game_player_stats WHERE game_code = $1 AND player_id = $2',
+                [archive.gameCode, player.playerId]
+            );
+            const firstTimeInGame = prior.rowCount === 0;
+            await client.query(
+                `INSERT INTO player_accounts (player_id, display_name, first_seen_at, last_seen_at, games_played)
+                 VALUES ($1, $2, $3, $3, $4)
+                 ON CONFLICT (player_id) DO UPDATE SET
+                    display_name = COALESCE(EXCLUDED.display_name, player_accounts.display_name),
+                    last_seen_at = EXCLUDED.last_seen_at,
+                    games_played = player_accounts.games_played + $4`,
+                [player.playerId, player.playerName, at, firstTimeInGame ? 1 : 0]
+            );
+            await client.query(
+                `INSERT INTO game_player_stats (game_code, player_id, player_name, final_score, points_lost_to_nemeses)
+                 VALUES ($1, $2, $3, $4, $5)
+                 ON CONFLICT (game_code, player_id) DO UPDATE SET
+                    player_name = EXCLUDED.player_name,
+                    final_score = EXCLUDED.final_score,
+                    points_lost_to_nemeses = EXCLUDED.points_lost_to_nemeses`,
+                [
+                    archive.gameCode,
+                    player.playerId,
+                    player.playerName,
+                    player.finalScore || 0,
+                    player.pointsLostToNemeses || 0
+                ]
+            );
+        }
+
+        for (const row of archive.questionAnswers || []) {
+            await client.query(
+                `INSERT INTO player_question_records
+                    (game_code, question_index, player_id, player_name, answer_text, points, category, recorded_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                 ON CONFLICT (game_code, question_index, player_id) DO UPDATE SET
+                    player_name = EXCLUDED.player_name,
+                    answer_text = EXCLUDED.answer_text,
+                    points = EXCLUDED.points,
+                    category = EXCLUDED.category,
+                    recorded_at = EXCLUDED.recorded_at`,
+                [
+                    archive.gameCode,
+                    row.questionIndex,
+                    row.playerId,
+                    row.playerName,
+                    row.answerText,
+                    row.points,
+                    row.category,
+                    at
+                ]
+            );
+        }
+
+        await client.query('DELETE FROM nemesis_events WHERE game_code = $1', [archive.gameCode]);
+        for (const event of archive.nemesisLedger || []) {
+            await client.query(
+                `INSERT INTO nemesis_events
+                    (game_code, question_index, victim_id, victim_name, nemesis_id, nemesis_name,
+                     shared_answer, points_taken, victim_points, solo_points, overlap_count, recorded_at)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+                [
+                    archive.gameCode,
+                    event.questionIndex,
+                    event.victimId,
+                    event.victimName,
+                    event.nemesisId,
+                    event.nemesisName,
+                    event.sharedAnswer,
+                    event.pointsTaken,
+                    event.victimPoints,
+                    event.soloPoints,
+                    event.overlapCount,
+                    at
+                ]
+            );
+        }
+
+        await client.query('COMMIT');
+    } catch (e) {
+        try { await client.query('ROLLBACK'); } catch (_) {}
+        throw e;
+    } finally {
+        client.release();
+    }
+}
+
+async function fetchPlayerNemesisAggregate(playerId, options) {
+    const p = await ensurePool();
+    if (!p || !playerId) return [];
+    const gameCode = options && options.gameCode ? String(options.gameCode) : null;
+    const limit = Math.min(20, Math.max(1, Number(options && options.limit) || 5));
+    const params = [String(playerId)];
+    let where = 'victim_id = $1';
+    if (gameCode) {
+        params.push(gameCode);
+        where += ` AND game_code = $${params.length}`;
+    }
+    params.push(limit);
+    const { rows } = await p.query(
+        `SELECT nemesis_id, MAX(nemesis_name) AS nemesis_name,
+                ROUND(SUM(points_taken)::numeric, 2) AS points_taken,
+                COUNT(*)::int AS times
+         FROM nemesis_events
+         WHERE ${where}
+         GROUP BY nemesis_id
+         ORDER BY SUM(points_taken) DESC, COUNT(*) DESC
+         LIMIT $${params.length}`,
+        params
+    );
+    return rows;
+}
+
+async function fetchPlayerGameRollup(playerId, options) {
+    const p = await ensurePool();
+    if (!p || !playerId) return [];
+    const limit = Math.min(30, Math.max(1, Number(options && options.limit) || 10));
+    const { rows } = await p.query(
+        `SELECT gps.game_code, gps.player_name, gps.final_score, gps.points_lost_to_nemeses,
+                ga.phase, ga.ended_at, ga.question_count
+         FROM game_player_stats gps
+         LEFT JOIN game_archives ga ON ga.game_code = gps.game_code
+         WHERE gps.player_id = $1
+         ORDER BY ga.ended_at DESC NULLS LAST, gps.game_code DESC
+         LIMIT $2`,
+        [String(playerId), limit]
+    );
+    return rows;
+}
+
 async function listLatestPostgresSnapshotSummaries() {
     const p = await ensurePool();
     if (!p) return [];
@@ -383,6 +601,7 @@ async function listLatestPostgresSnapshotSummaries() {
 module.exports = {
     postgresEnabled,
     initPostgres,
+    ensurePool,
     fetchPostgresQuestions,
     appendPostgresQuestions,
     replacePostgresQuestions,
@@ -395,5 +614,8 @@ module.exports = {
     insertPostgresSnapshot,
     loadLatestPostgresSnapshot,
     listPostgresSnapshots,
-    listLatestPostgresSnapshotSummaries
+    listLatestPostgresSnapshotSummaries,
+    persistGameArchiveRows,
+    fetchPlayerNemesisAggregate,
+    fetchPlayerGameRollup
 };

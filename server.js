@@ -30,6 +30,7 @@ const {
     listLatestPostgresSnapshotSummaries
 } = require('./db');
 const recoverGames = require('./recover-games');
+const { persistGameArchive, playerNemesisReport } = require('./game-analytics');
 
 const fs = require('fs');
 const crypto = require('crypto');
@@ -145,6 +146,15 @@ async function sbInsert(table, row) {
 
 function sbLogEvent(gameCode, type, data) {
   return sbInsert(SB_TABLES.events, { game_code: gameCode, type, data, at: sbNow() });
+}
+
+function queueGameArchive(game, phase) {
+    if (!game || !game.gameCode) return;
+    persistGameArchive(game, phase)
+        .then((result) => {
+            if (result && result.ok) game.analyticsArchived = true;
+        })
+        .catch((e) => logger.warn('Game archive failed:', e?.message));
 }
 
 const QUESTIONS_FILE = path.join(__dirname, 'sample-questions.txt');
@@ -1075,6 +1085,10 @@ class Game {
             players: socketIds.map(id => {
               const player = this.players.get(id);
               return player ? player.name : 'Unknown';
+            }),
+            playerStableIds: socketIds.map((id) => {
+              const player = this.players.get(id);
+              return player ? (player.stableId || id) : id;
             })
           });
         }
@@ -1110,6 +1124,10 @@ class Game {
           players: socketIds.map(id => {
             const player = this.players.get(id);
             return player ? player.name : 'Unknown';
+          }),
+          playerStableIds: socketIds.map((id) => {
+            const player = this.players.get(id);
+            return player ? (player.stableId || id) : id;
           })
         });
       }
@@ -3429,7 +3447,8 @@ io.on('connection', (socket) => {
         
         console.log(`📊 Host showing overall leaderboard for game ${gameCode}`);
         game.enterOverallLeaderboard();
-        
+        queueGameArchive(game, 'overallLeaderboard');
+
         const state = broadcastState(game, 'showOverallLeaderboard');
         io.to(gameCode).emit('playerShowOverallLeaderboard', state);
     });
@@ -3565,6 +3584,7 @@ io.on('connection', (socket) => {
         activeGames.delete(gameCode);
         
         console.log(`🎮 Game ${gameCode} ended by host - gameFinished event emitted`);
+        queueGameArchive(game, 'game_finished');
         // Persist game final snapshot
         sbInsert(SB_TABLES.gameResults, { game_code: gameCode, final_state: gameState, ended_at: sbNow() });
         try { persistSnapshot(game, 'game_finished'); } catch(_) {}
@@ -4373,6 +4393,39 @@ app.post('/api/library/import', async (req, res) => {
         res.json({ status: 'success', ...result });
     } catch (error) {
         sendLibraryError(res, error);
+    }
+});
+
+app.get('/api/players/:playerId/nemesis', async (req, res) => {
+    try {
+        const playerId = String(req.params.playerId || '').trim();
+        if (!playerId) {
+            return res.status(400).json({ status: 'error', message: 'playerId required' });
+        }
+        const report = await playerNemesisReport(playerId, {
+            gameCode: req.query.gameCode,
+            limit: req.query.limit
+        });
+        res.json({ status: 'success', ...report });
+    } catch (e) {
+        res.status(500).json({ status: 'error', message: e.message });
+    }
+});
+
+app.get('/api/players/:playerId/games', async (req, res) => {
+    try {
+        const playerId = String(req.params.playerId || '').trim();
+        if (!playerId) {
+            return res.status(400).json({ status: 'error', message: 'playerId required' });
+        }
+        const { fetchPlayerGameRollup, postgresEnabled } = require('./db');
+        if (!postgresEnabled()) {
+            return res.json({ status: 'success', enabled: false, games: [] });
+        }
+        const games = await fetchPlayerGameRollup(playerId, { limit: req.query.limit });
+        res.json({ status: 'success', enabled: true, playerId, games });
+    } catch (e) {
+        res.status(500).json({ status: 'error', message: e.message });
     }
 });
 

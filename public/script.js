@@ -4363,6 +4363,36 @@ function displayRoundResults() {
     answersList.innerHTML = `<div class="personal-result-section">${personalSummaryHtml}</div><div class="all-answers-section"><div class="scores-display"><h3>Leaderboard</h3><div class="scores-list">${leaderboardRows}</div></div></div>`;
 }
 
+async function loadPlayerNemesisLine(attempt = 0) {
+    const line = document.getElementById('playerNemesisLine');
+    if (!line || !IS_PLAYER_ROUTE) return;
+    if (attempt === 0) {
+        line.hidden = true;
+        line.textContent = '';
+    }
+    const playerId = getOrCreatePlayerId();
+    const gameCode = gameState && gameState.gameCode;
+    if (!playerId || !gameCode) return;
+    try {
+        const qs = new URLSearchParams({ gameCode: String(gameCode) });
+        const res = await fetch(`/api/players/${encodeURIComponent(playerId)}/nemesis?${qs}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || data.enabled === false) return;
+        const top = data.topNemesis;
+        if ((!top || !top.nemesisName) && attempt < 6) {
+            window.setTimeout(() => loadPlayerNemesisLine(attempt + 1), 650);
+            return;
+        }
+        if (!top || !top.nemesisName) return;
+        const pts = Math.round((Number(top.pointsTaken) || 0) * 10) / 10;
+        const times = Number(top.times) || 0;
+        const timesLabel = times === 1 ? '1 question' : `${times} questions`;
+        line.textContent = `Nemesis: ${top.nemesisName} matched your rare answers ${timesLabel} and cost you ~${pts} pts.`;
+        line.hidden = false;
+    } catch (_) {}
+}
+
 function displayFinalResults() {
     const finalScoresList = document.getElementById('finalScoresList');
     const winnerText = document.getElementById('winnerText');
@@ -4396,6 +4426,7 @@ function displayFinalResults() {
                 title: 'Bleat-erboard'
             });
             revealPlayerBoardYou(finalScoresList);
+            loadPlayerNemesisLine();
         } else {
             sortedPlayers.forEach((player, index) => {
                 const scoreItem = document.createElement('div');

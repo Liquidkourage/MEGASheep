@@ -8543,6 +8543,18 @@ body.player-app #finalScoresList {
     padding-bottom: 8px;
 }
 
+body.player-app .player-nemesis-line {
+    margin: 10px 12px 4px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(244, 197, 107, 0.14);
+    border: 1px solid rgba(244, 197, 107, 0.45);
+    color: #f8e9c8;
+    font-size: clamp(0.92rem, 3.6vw, 1.05rem);
+    line-height: 1.45;
+    text-align: center;
+}
+
 @media (max-width: 430px) {
     body.player-app .container {
         padding: 4px;
