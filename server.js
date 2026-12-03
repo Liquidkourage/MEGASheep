@@ -250,6 +250,11 @@ function frozenPrefixMatches(game, incoming) {
     return true;
 }
 
+function normalizeSheepCoat(value) {
+    const n = Math.round(Number(value));
+    return n >= 1 && n <= 3 ? n : null;
+}
+
 function pointsByStableFromCurrent(game) {
     const out = {};
     for (const [sid, pts] of (game.pointsForCurrentQuestion || new Map()).entries()) {
@@ -576,6 +581,30 @@ class Game {
         this.pairedDisplayIds = new Set();
         this.lastActivityAt = Date.now();
         this.standingsRoster = null;
+        this.coatsByStableId = new Map();
+    }
+
+    coatForStable(stableId) {
+        if (!stableId) return null;
+        const stored = this.coatsByStableId.get(stableId);
+        return normalizeSheepCoat(stored);
+    }
+
+    setSheepCoat(stableId, coat) {
+        const normalized = normalizeSheepCoat(coat);
+        if (!stableId || !normalized) return false;
+        this.coatsByStableId.set(String(stableId), normalized);
+        for (const [, player] of this.players.entries()) {
+            const key = String(player.stableId || player.id || '');
+            if (key === String(stableId)) player.coat = normalized;
+        }
+        if (Array.isArray(this.standingsRoster)) {
+            this.standingsRoster = this.standingsRoster.map((player) => {
+                const key = String(player.stableId || player.id || '');
+                return key === String(stableId) ? { ...player, coat: normalized } : player;
+            });
+        }
+        return true;
     }
 
     lockStandingsRoster() {
@@ -584,7 +613,8 @@ class Game {
             id: player.stableId || player.id || player.name,
             stableId: player.stableId || player.id || player.name,
             name: player.name,
-            score: Number(player.score) || 0
+            score: Number(player.score) || 0,
+            coat: normalizeSheepCoat(player.coat) || this.coatForStable(player.stableId || player.id)
         }));
     }
 
@@ -597,10 +627,14 @@ class Game {
                 id: player.id || player.stableId || player.name,
                 stableId: player.stableId || player.id || player.name,
                 name: player.name,
-                score: Number(player.score) || 0
+                score: Number(player.score) || 0,
+                coat: normalizeSheepCoat(player.coat) || this.coatForStable(player.stableId || player.id)
             }));
         }
-        return Array.from(this.players?.values() || []);
+        return Array.from(this.players?.values() || []).map((player) => ({
+            ...player,
+            coat: normalizeSheepCoat(player.coat) || this.coatForStable(player.stableId || player.id)
+        }));
     }
 
     enterOverallLeaderboard() {
@@ -630,13 +664,17 @@ class Game {
         }
         
         const playerIdentity = stablePlayerId || socketId;
+        const coat = normalizeSheepCoat(options.coat)
+            || this.coatForStable(playerIdentity);
+        if (coat) this.coatsByStableId.set(String(playerIdentity), coat);
         this.players.set(socketId, {
             id: socketId,
             stableId: playerIdentity,
       name: playerName,
             score: this.scoresByStableId.get(playerIdentity) || 0,
             answers: [],
-            isVirtual: !!options.isVirtual
+            isVirtual: !!options.isVirtual,
+            coat: coat || null
     });
         this.scores.set(socketId, this.scoresByStableId.get(playerIdentity) || 0);
         this.seenPlayerNames.add(playerName);
@@ -701,7 +739,16 @@ class Game {
 
             // Rebind mapping to new socket
             const cumulative = this.scoresByStableId.get(stableId) || 0;
-            this.players.set(newSocketId, { id: newSocketId, stableId, name: playerName, score: cumulative, answers: [], isVirtual: wasVirtual });
+            const coat = normalizeSheepCoat(oldPlayer && oldPlayer.coat) || this.coatForStable(stableId);
+            this.players.set(newSocketId, {
+                id: newSocketId,
+                stableId,
+                name: playerName,
+                score: cumulative,
+                answers: [],
+                isVirtual: wasVirtual,
+                coat: coat || null
+            });
             this.scores.set(newSocketId, cumulative);
             this.socketByStableId = this.socketByStableId || new Map();
             this.socketByStableId.set(stableId, newSocketId);
@@ -1839,7 +1886,15 @@ function serializeGame(game) {
       hostId: game.hostId,
       hostToken: game.hostToken || null,
       questionBankSource: game.questionBankSource || null,
-      players: Array.from(game.players.entries()).map(([sid, p]) => ({ socketId: sid, stableId: p.stableId || p.id, name: p.name, score: p.score, isVirtual: !!p.isVirtual })),
+      players: Array.from(game.players.entries()).map(([sid, p]) => ({
+        socketId: sid,
+        stableId: p.stableId || p.id,
+        name: p.name,
+        score: p.score,
+        isVirtual: !!p.isVirtual,
+        coat: normalizeSheepCoat(p.coat) || game.coatForStable(p.stableId || p.id)
+      })),
+      coatsByStableId: Object.fromEntries(game.coatsByStableId || []),
       scoresByStableId: Object.fromEntries(game.scoresByStableId),
       answersByStableId,
       pendingEditsByStableId,
@@ -2043,8 +2098,18 @@ function restoreGameFromSnapshot(snap) {
         id: player.id || player.stableId || player.name,
         stableId: player.stableId || player.id || player.name,
         name: player.name,
-        score: Number(player.score) || 0
+        score: Number(player.score) || 0,
+        coat: normalizeSheepCoat(player.coat)
       }));
+    }
+    if (s.coatsByStableId && typeof s.coatsByStableId === 'object') {
+      try {
+        game.coatsByStableId = new Map();
+        for (const [stable, coat] of Object.entries(s.coatsByStableId)) {
+          const normalized = normalizeSheepCoat(coat);
+          if (normalized) game.coatsByStableId.set(String(stable), normalized);
+        }
+      } catch (_) {}
     }
     // Scores by stable ID
     if (s.scoresByStableId) {
@@ -2060,7 +2125,17 @@ function restoreGameFromSnapshot(snap) {
         if (!stable || !p.name) continue;
         const ghostId = `ghost_${stable}`;
         const score = Number(p.score) || Number(game.scoresByStableId.get(stable)) || 0;
-        game.players.set(ghostId, { id: ghostId, stableId: stable, name: p.name, score, answers: [], isVirtual: !!p.isVirtual });
+        const coat = normalizeSheepCoat(p.coat) || game.coatForStable(stable);
+        if (coat) game.coatsByStableId.set(String(stable), coat);
+        game.players.set(ghostId, {
+          id: ghostId,
+          stableId: stable,
+          name: p.name,
+          score,
+          answers: [],
+          isVirtual: !!p.isVirtual,
+          coat: coat || null
+        });
         game.scores.set(ghostId, score);
         game.socketByStableId.set(stable, ghostId);
       }
@@ -2714,7 +2789,7 @@ io.on('connection', (socket) => {
     });
 
     function joinPlayer(data) {
-        const { gameCode, playerName, playerId } = data || {};
+        const { gameCode, playerName, playerId, sheepCoat } = data || {};
         if (!gameCode || !playerName) {
             socket.emit('gameError', { message: 'Game code and player name are required' });
             return;
@@ -2737,6 +2812,7 @@ io.on('connection', (socket) => {
             }
 
             const stable = playerId || priorByStable?.[1]?.stableId || priorByName?.[1]?.stableId || socket.id;
+            const coatChoice = normalizeSheepCoat(sheepCoat) || game.coatForStable(stable);
             bindSocketToGame(socket, game, {
                 playerName,
                 stableId: stable,
@@ -2747,7 +2823,7 @@ io.on('connection', (socket) => {
 
             const alreadyInGame = !!(priorByStable || priorByName);
             if (!alreadyInGame) {
-                game.addPlayer(socket.id, playerName, playerId || null);
+                game.addPlayer(socket.id, playerName, playerId || null, { coat: coatChoice });
                 sbInsert(SB_TABLES.players, { game_code: gameCode, socket_id: socket.id, player_name: playerName, joined_at: sbNow() });
                 sbLogEvent(gameCode, 'player_joined', { playerName });
                 if (game.gameState === 'playing' && game.expectedResponders instanceof Set) {
@@ -2759,9 +2835,17 @@ io.on('connection', (socket) => {
                     game.replacePlayerSocket(stable, prior[0], socket.id, playerName);
                 } else {
                     const cumulative = game.scoresByStableId.get(stable) || 0;
-                    game.players.set(socket.id, { id: socket.id, stableId: (playerId || null), name: playerName, score: cumulative, answers: [] });
+                    game.players.set(socket.id, {
+                        id: socket.id,
+                        stableId: (playerId || null),
+                        name: playerName,
+                        score: cumulative,
+                        answers: [],
+                        coat: coatChoice || null
+                    });
                     if (!game.scores.has(socket.id)) game.scores.set(socket.id, cumulative);
                 }
+                if (coatChoice) game.setSheepCoat(stable, coatChoice);
                 if (game.gameState === 'playing' && game.expectedResponders instanceof Set) {
                     try { game.expectedResponders.add(socket.id); } catch(_) {}
                 }
@@ -2796,6 +2880,44 @@ io.on('connection', (socket) => {
     }
 
     socket.on('joinGame', joinPlayer);
+
+    socket.on('setPlayerCoat', (data) => {
+        try {
+            const { gameCode, sheepCoat, playerId } = data || {};
+            if (!gameCode) return;
+            const game = activeGames.get(gameCode);
+            if (!game) {
+                socket.emit('setPlayerCoatResult', { ok: false, reason: 'no-game' });
+                return;
+            }
+            const info = connectedPlayers.get(socket.id);
+            if (!info || info.isHost || info.isDisplay) {
+                socket.emit('setPlayerCoatResult', { ok: false, reason: 'not-player' });
+                return;
+            }
+            const player = game.players.get(socket.id);
+            if (!player) {
+                socket.emit('setPlayerCoatResult', { ok: false, reason: 'not-seated' });
+                return;
+            }
+            const stable = player.stableId || player.id;
+            if (playerId && String(playerId) !== String(stable)) {
+                socket.emit('setPlayerCoatResult', { ok: false, reason: 'mismatch' });
+                return;
+            }
+            const coat = normalizeSheepCoat(sheepCoat);
+            if (!coat) {
+                socket.emit('setPlayerCoatResult', { ok: false, reason: 'bad-coat' });
+                return;
+            }
+            game.setSheepCoat(stable, coat);
+            broadcastState(game, 'playerCoatUpdated');
+            socket.emit('setPlayerCoatResult', { ok: true, coat });
+        } catch (e) {
+            logger.warn('setPlayerCoat failed', e?.message);
+            try { socket.emit('setPlayerCoatResult', { ok: false, reason: 'error' }); } catch (_) {}
+        }
+    });
 
   // SIMPLIFIED: Host requests a player's answer edit ("Send Back")
     socket.on('hostRequestEdit', (data) => {

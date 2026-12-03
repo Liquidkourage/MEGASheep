@@ -482,7 +482,8 @@ function emitPlayerRestoreJoin() {
         socket.emit('joinGame', {
             gameCode: ident.gameCode,
             playerName: ident.playerName,
-            playerId: getOrCreatePlayerId()
+            playerId: getOrCreatePlayerId(),
+            sheepCoat: selectedPlayerCoat()
         });
         socket.emit('requestState', { gameCode: ident.gameCode });
     } catch (e) {
@@ -511,7 +512,12 @@ function attemptAutoResume() {
     const emitJoin = () => {
         try {
             console.log('🔄 Auto-resume: attempting silent rejoin', ident);
-            socket.emit('joinGame', { gameCode: ident.gameCode, playerName: ident.playerName, playerId: getOrCreatePlayerId() });
+            socket.emit('joinGame', {
+                gameCode: ident.gameCode,
+                playerName: ident.playerName,
+                playerId: getOrCreatePlayerId(),
+                sheepCoat: selectedPlayerCoat()
+            });
         } catch (e) {
             console.warn('Auto-resume emit failed:', e);
         }
@@ -803,7 +809,8 @@ function initializeSocket() {
             socket.emit('joinGame', {
                 gameCode: ident.gameCode,
                 playerName: ident.playerName,
-                playerId: getOrCreatePlayerId()
+                playerId: getOrCreatePlayerId(),
+                sheepCoat: selectedPlayerCoat()
             });
             socket.emit('requestState', { gameCode: ident.gameCode });
         } catch (e) {
@@ -893,6 +900,7 @@ function setupEventListeners() {
     // Join game screen (default)
     const joinGameSubmitBtn = document.getElementById('joinGameSubmitBtn');
     if (joinGameSubmitBtn) joinGameSubmitBtn.addEventListener('click', joinGame);
+    initPlayerCoatPickers();
     const playerRestoreLeaveBtn = document.getElementById('playerRestoreLeaveBtn');
     if (playerRestoreLeaveBtn) {
         playerRestoreLeaveBtn.addEventListener('click', () => {
@@ -1245,7 +1253,10 @@ function showScreen(screenName) {
     if (screens[screenName] && screens[screenName].classList) {
         screens[screenName].classList.add('active');
     }
-    if (IS_PLAYER_ROUTE) armPlayerPasture();
+    if (IS_PLAYER_ROUTE) {
+        armPlayerPasture();
+        if (screenName === 'lobby') ensureLobbyCoatPicker();
+    }
 }
 
 // Create a new game
@@ -1370,7 +1381,8 @@ async function joinGame() {
                 socket.emit('joinGame', { 
                     gameCode: resolvedCode, 
                     playerName: playerName,
-                    playerId: getOrCreatePlayerId()
+                    playerId: getOrCreatePlayerId(),
+                    sheepCoat: selectedPlayerCoat()
                 });
                 
                 console.log(`🎮 Script.js: joinGame event emitted for game: ${result.gameCode}`);
@@ -4028,9 +4040,100 @@ function showAnswerDetails(answer, count, points, totalResponses) {
     showToast(`${answer}: ${uniquenessText}. ${pointsText}`, 'info');
 }
 
+function selectedPlayerCoat() {
+    const api = window.MEGASheepCoat;
+    const pid = getOrCreatePlayerId();
+    if (api && typeof api.readStoredCoat === 'function') {
+        const stored = api.readStoredCoat(pid);
+        if (stored) return stored;
+    }
+    const name = document.getElementById('playerName')?.value
+        || sessionStorage.getItem('playerName')
+        || currentPlayerName
+        || 'Sheep';
+    if (api && typeof api.coatOf === 'function') {
+        return api.coatOf(name, { playerId: pid });
+    }
+    return 1;
+}
+
+function persistPlayerCoatChoice(coat) {
+    const api = window.MEGASheepCoat;
+    const pid = getOrCreatePlayerId();
+    const normalized = api && typeof api.normalizeCoat === 'function'
+        ? api.normalizeCoat(coat)
+        : (Math.round(Number(coat)) >= 1 && Math.round(Number(coat)) <= 3 ? Math.round(Number(coat)) : null);
+    if (!normalized) return null;
+    if (api && typeof api.writeStoredCoat === 'function') {
+        api.writeStoredCoat(pid, normalized);
+    }
+    syncCoatPickerSelection(document, normalized);
+    return normalized;
+}
+
+function syncCoatPickerSelection(root, coat) {
+    const scope = root && root.querySelectorAll ? root : document;
+    const value = String(coat || selectedPlayerCoat());
+    scope.querySelectorAll('.player-coat-picker').forEach((picker) => {
+        picker.querySelectorAll('.player-coat-choice').forEach((btn) => {
+            const match = btn.dataset.coat === value;
+            btn.classList.toggle('is-selected', match);
+            btn.setAttribute('aria-checked', match ? 'true' : 'false');
+        });
+    });
+}
+
+function wireCoatPicker(picker) {
+    if (!picker || picker.dataset.bound === '1') return;
+    picker.dataset.bound = '1';
+    picker.addEventListener('click', (event) => {
+        const btn = event.target.closest('.player-coat-choice');
+        if (!btn || !picker.contains(btn)) return;
+        const coat = persistPlayerCoatChoice(btn.dataset.coat);
+        if (!coat) return;
+        if (gameState && gameState.gameCode && socket && socket.connected) {
+            try {
+                socket.emit('setPlayerCoat', {
+                    gameCode: gameState.gameCode,
+                    playerId: getOrCreatePlayerId(),
+                    sheepCoat: coat
+                });
+            } catch (_) {}
+        }
+    });
+}
+
+function initPlayerCoatPickers() {
+    if (!IS_PLAYER_ROUTE) return;
+    document.querySelectorAll('.player-coat-picker').forEach((picker) => wireCoatPicker(picker));
+    syncCoatPickerSelection(document, selectedPlayerCoat());
+}
+
+function ensureLobbyCoatPicker() {
+    const lobby = document.getElementById('lobbyCoatPicker');
+    const joinPicker = document.querySelector('#joinGameScreen .player-coat-picker');
+    if (!lobby || !joinPicker) return;
+    if (lobby.dataset.ready !== '1') {
+        lobby.innerHTML = joinPicker.innerHTML;
+        lobby.dataset.ready = '1';
+        wireCoatPicker(lobby);
+    }
+    lobby.hidden = false;
+    syncCoatPickerSelection(document, selectedPlayerCoat());
+}
+
 function playerCoatOf(playerOrName) {
+    if (playerOrName && typeof playerOrName === 'object') {
+        const chosen = window.MEGASheepCoat && window.MEGASheepCoat.normalizeCoat
+            ? window.MEGASheepCoat.normalizeCoat(playerOrName.coat)
+            : null;
+        if (chosen) return chosen;
+    }
     if (window.MEGASheepCoat && typeof window.MEGASheepCoat.coatOf === 'function') {
-        return window.MEGASheepCoat.coatOf(playerOrName);
+        const mine = playerOrName && typeof playerOrName === 'object'
+            && String(playerOrName.stableId || '') === String(getOrCreatePlayerId());
+        const opts = mine ? { playerId: getOrCreatePlayerId() } : undefined;
+        return window.MEGASheepCoat.coatOf(playerOrName, opts);
     }
     let hash = 2166136261;
     const text = String((playerOrName && typeof playerOrName === 'object')
@@ -4040,7 +4143,7 @@ function playerCoatOf(playerOrName) {
         hash ^= text.charCodeAt(i);
         hash = Math.imul(hash, 16777619);
     }
-    return (Math.abs(hash) % 2) + 1;
+    return (Math.abs(hash) % 3) + 1;
 }
 
 function escapePlayer(value) {

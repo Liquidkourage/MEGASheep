@@ -54,7 +54,7 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="apply-state.js?v=2026-11-23T23-40-00"></script>
     <script src="connect.js?v=2026-11-23T23-40-00"></script>
-    <script src="sheep-coat.js?v=2026-11-22T23-00-00"></script>
+    <script src="sheep-coat.js?v=2026-12-03T06-35-00"></script>
     <script>
         // Check if QRCode library loaded
         window.addEventListener('load', function() {
@@ -1069,11 +1069,18 @@
         }
 
         function sheepCoatOf(player, fallback) {
+            const chosen = player && normalizeDisplayCoat(player.coat);
+            if (chosen) return chosen;
             const key = (player && (player.name || player.id || player.stableId)) || fallback || '';
             if (window.MEGASheepCoat && typeof window.MEGASheepCoat.coatOf === 'function') {
-                return window.MEGASheepCoat.coatOf(key);
+                return window.MEGASheepCoat.coatOf(player || key);
             }
-            return (nameHash(key) % 2) + 1;
+            return (nameHash(key) % 3) + 1;
+        }
+
+        function normalizeDisplayCoat(value) {
+            const n = Math.round(Number(value));
+            return n >= 1 && n <= 3 ? n : null;
         }
 
         function sortedFlockPlayers(players) {

@@ -16,10 +16,14 @@ function collectGamePlayers(game) {
         if (!id) return;
         const prev = out.get(id);
         const nextScore = Math.max(Number(score) || 0, prev ? prev.finalScore : 0);
+        const coat = game.coatsByStableId && typeof game.coatsByStableId.get === 'function'
+            ? game.coatsByStableId.get(id)
+            : null;
         out.set(id, {
             playerId: id,
             playerName: String(name || prev?.playerName || id),
-            finalScore: nextScore
+            finalScore: nextScore,
+            sheepCoat: coat != null ? Number(coat) : null
         });
     };
 

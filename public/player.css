@@ -377,6 +377,69 @@ body.player-app .player-quiet {
     background-image: url("sprites/sheep-03-idle.png?v=2026-11-18T20-05-00");
 }
 
+.player-coat-field {
+    margin: 0.35rem 0 0.75rem;
+}
+
+.player-coat-label {
+    display: block;
+    margin-bottom: 0.45rem;
+    font-family: var(--title);
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--cream);
+    text-shadow: 0 2px 0 #0b1018;
+}
+
+.player-coat-picker {
+    display: flex;
+    gap: clamp(8px, 3vw, 16px);
+    justify-content: center;
+    align-items: flex-end;
+}
+
+.player-coat-picker-compact {
+    padding: 4px 0 2px;
+}
+
+.player-coat-choice {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 108px;
+    min-height: 44px;
+    padding: 6px 4px 4px;
+    margin: 0;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    background: rgba(8, 12, 20, 0.45);
+    box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.player-coat-choice .player-ewe {
+    width: 100%;
+    margin: 0 auto;
+    filter: none;
+}
+
+.player-coat-choice.is-selected {
+    border-color: #f6e6b2;
+    background: rgba(246, 230, 178, 0.12);
+    box-shadow: 0 0 0 2px #1a3878, 0 6px 0 rgba(0, 0, 0, 0.22);
+    transform: translateY(-2px);
+}
+
+.player-coat-choice:focus-visible {
+    outline: 3px solid #7eb8ff;
+    outline-offset: 2px;
+}
+
+.player-coat-field-lobby {
+    margin: 0.5rem 0 0.25rem;
+    padding: 0 4px;
+}
+
 .player-ewe figcaption {
     position: absolute;
     left: 50%;

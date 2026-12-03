@@ -87,8 +87,10 @@ async function initPostgres() {
             display_name TEXT,
             first_seen_at TIMESTAMPTZ DEFAULT NOW(),
             last_seen_at TIMESTAMPTZ DEFAULT NOW(),
-            games_played INT NOT NULL DEFAULT 0
+            games_played INT NOT NULL DEFAULT 0,
+            sheep_coat INT
         );
+        ALTER TABLE player_accounts ADD COLUMN IF NOT EXISTS sheep_coat INT;
         CREATE TABLE IF NOT EXISTS game_archives (
             game_code TEXT PRIMARY KEY,
             host_name TEXT,
@@ -449,14 +451,18 @@ async function persistGameArchiveRows(archive) {
                 [archive.gameCode, player.playerId]
             );
             const firstTimeInGame = prior.rowCount === 0;
+            const sheepCoat = Number.isFinite(Number(player.sheepCoat))
+                ? Math.min(3, Math.max(1, Math.round(Number(player.sheepCoat))))
+                : null;
             await client.query(
-                `INSERT INTO player_accounts (player_id, display_name, first_seen_at, last_seen_at, games_played)
-                 VALUES ($1, $2, $3, $3, $4)
+                `INSERT INTO player_accounts (player_id, display_name, first_seen_at, last_seen_at, games_played, sheep_coat)
+                 VALUES ($1, $2, $3, $3, $4, $5)
                  ON CONFLICT (player_id) DO UPDATE SET
                     display_name = COALESCE(EXCLUDED.display_name, player_accounts.display_name),
                     last_seen_at = EXCLUDED.last_seen_at,
-                    games_played = player_accounts.games_played + $4`,
-                [player.playerId, player.playerName, at, firstTimeInGame ? 1 : 0]
+                    games_played = player_accounts.games_played + $4,
+                    sheep_coat = COALESCE(EXCLUDED.sheep_coat, player_accounts.sheep_coat)`,
+                [player.playerId, player.playerName, at, firstTimeInGame ? 1 : 0, sheepCoat]
             );
             await client.query(
                 `INSERT INTO game_player_stats (game_code, player_id, player_name, final_score, points_lost_to_nemeses)
