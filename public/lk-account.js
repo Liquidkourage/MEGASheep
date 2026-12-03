@@ -112,7 +112,7 @@
 
   function field(label, type, name, value) {
     return '<label>' + label + '<input name="' + name + '" type="' + type + '" autocomplete="' +
-      (type === 'email' ? 'email' : type === 'password' ? 'current-password' : 'nickname') +
+      (type === 'email' ? 'email' : type === 'password' ? (name === 'newPassword' ? 'new-password' : 'current-password') : 'nickname') +
       '" value="' + (value || '') + '" required></label>';
   }
 
@@ -134,6 +134,7 @@
         (slot.getAttribute('data-lk-name-field') || slot.getAttribute('data-lk-first-name')
           ? '<button type="button" data-lk-action="use">Use this name</button>'
           : '') +
+        '<button type="button" data-lk-action="password">Change password</button>' +
         '<button type="button" data-lk-action="out">Sign out</button>' +
         '</div>';
       return;
@@ -154,14 +155,24 @@
     slot.hidden = false;
     slot.innerHTML =
       '<form data-lk-form="' + mode + '">' +
-      field('Email', 'email', 'email') +
-      field('Password', 'password', 'password') +
-      (mode === 'signup' ? field('Name', 'text', 'displayName') : '') +
+      (mode === 'forgot'
+        ? field('Email', 'email', 'email')
+        : mode === 'password'
+          ? field('Current password', 'password', 'currentPassword') + field('New password', 'password', 'newPassword')
+          : field('Email', 'email', 'email') + field('Password', 'password', 'password') +
+            (mode === 'signup' ? field('Name', 'text', 'displayName') : '')) +
       '<p class="lk-error" data-lk-error hidden></p>' +
       '<div class="lk-row">' +
-      '<button type="submit">' + (mode === 'signup' ? 'Create account' : 'Sign in') + '</button>' +
-      '<button type="button" data-lk-action="' + (mode === 'signup' ? 'open' : 'signup') + '">' +
-      (mode === 'signup' ? 'Have an account?' : 'Create account') + '</button>' +
+      '<button type="submit">' +
+      (mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Email reset link' : mode === 'password' ? 'Update password' : 'Sign in') +
+      '</button>' +
+      (mode === 'login'
+        ? '<button type="button" data-lk-action="forgot">Forgot password?</button>'
+        : '') +
+      (mode === 'login' || mode === 'signup'
+        ? '<button type="button" data-lk-action="' + (mode === 'signup' ? 'open' : 'signup') + '">' +
+          (mode === 'signup' ? 'Have an account?' : 'Create account') + '</button>'
+        : '') +
       '<button type="button" data-lk-action="close">Cancel</button>' +
       '</div></form>';
   }
@@ -202,6 +213,8 @@
         var action = button.getAttribute('data-lk-action');
         if (action === 'open') showForm('login');
         if (action === 'signup') showForm('signup');
+        if (action === 'forgot') showForm('forgot');
+        if (action === 'password') showForm('password');
         if (action === 'close') render();
         if (action === 'use') applyName(true);
         if (action === 'out') {
@@ -222,12 +235,37 @@
           email: String(data.get('email') || ''),
           password: String(data.get('password') || ''),
         };
-        if (mode === 'signup') body.displayName = String(data.get('displayName') || '');
+        var path = '/v1/login';
+        if (mode === 'signup') {
+          body.displayName = String(data.get('displayName') || '');
+          path = '/v1/register';
+        } else if (mode === 'forgot') {
+          path = '/v1/password/forgot';
+          body = { email: body.email };
+        } else if (mode === 'password') {
+          path = '/v1/password/change';
+          body = {
+            currentPassword: String(data.get('currentPassword') || ''),
+            newPassword: String(data.get('newPassword') || ''),
+          };
+        }
         setBusy(form, true);
-        api(mode === 'signup' ? '/v1/register' : '/v1/login', {
+        api(path, {
           method: 'POST',
           body: JSON.stringify(body),
         }).then(function (response) {
+          if (mode === 'forgot' || mode === 'password') {
+            return response.json().then(function (payload) {
+              if (!response.ok) throw new Error(payload.message || 'Could not update the password');
+              var note = form.querySelector('[data-lk-error]');
+              if (note) {
+                note.hidden = false;
+                note.className = 'lk-note';
+                note.textContent = payload.message || 'Done.';
+              }
+              setBusy(form, false);
+            });
+          }
           return readUser(response);
         }).catch(function (err) {
           var note = form.querySelector('[data-lk-error]');
