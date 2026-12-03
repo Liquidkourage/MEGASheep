@@ -1686,6 +1686,46 @@
             note.textContent = `Waiting for ${who} to edit`;
         }
 
+        function requestSendBackForPlayer(playerName, reason) {
+            try {
+                const names = [String(playerName || '').trim()].filter(Boolean);
+                const finalReason = String(reason || 'Please be more specific').trim() || 'Please be more specific';
+                if (!names.length || !currentGame?.gameCode) {
+                    return { ok: false, error: 'no-game' };
+                }
+                const chip = findPlayerAnswerCard(names[0]);
+                if (chip) {
+                    const bucket = document.querySelector('.sendback-bucket')
+                        || document.getElementById('sendBackAnswers')?.closest('.answer-bucket');
+                    if (bucket) moveChipToBucket(chip, bucket);
+                    markChipWaitingForEdit(chip, names);
+                    const draggedText = (chip.dataset.answerText || '').toLowerCase().trim();
+                    if (Array.isArray(currentGame.currentAnswerGroups)) {
+                        currentGame.currentAnswerGroups = currentGame.currentAnswerGroups.map((g) => {
+                            if ((g.answer || '').toLowerCase().trim() !== draggedText) return g;
+                            const remaining = (g.players || []).filter((p) => !names.includes(p));
+                            return { ...g, players: remaining, count: remaining.length };
+                        }).filter((g) => (Array.isArray(g.players) ? g.players.length > 0 : (g.count || 0) > 0));
+                    }
+                }
+                if (!socket || typeof socket.emit !== 'function') {
+                    showToast('Not connected — could not send back', 'error');
+                    return { ok: false, error: 'no-socket' };
+                }
+                names.forEach((name) => {
+                    socket.emit('hostRequestEdit', {
+                        gameCode: currentGame.gameCode,
+                        playerName: name,
+                        reason: finalReason
+                    });
+                });
+                return { ok: true, playerName: names[0] };
+            } catch (err) {
+                console.warn('requestSendBackForPlayer failed', err);
+                return { ok: false, error: 'error' };
+            }
+        }
+
         function requestSendBackForChip(chip) {
             try {
                 let names = playerNamesFromChip(chip);
@@ -3327,6 +3367,9 @@
         },
         markOwnCorrect: function (chip) {
             return markChipAsOwnCorrect(chip);
+        },
+        sendBackPlayer: function (playerName, reason) {
+            return requestSendBackForPlayer(playerName, reason);
         }
     };
 })(window);

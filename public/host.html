@@ -640,9 +640,10 @@
         }
         .qa-meta { color: #bbb; font-size: 12px; margin-bottom: 6px; }
         .qa-question { color: #fff; margin: 6px 0 10px 0; }
-        .qa-reply-row { display: flex; gap: 8px; align-items: center; }
-        .qa-reply-row input { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.4); color: #fff; }
+        .qa-reply-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .qa-reply-row input { flex: 1 1 180px; min-width: 140px; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.4); color: #fff; }
         .qa-reply-row button { white-space: nowrap; }
+        .qa-reply-row .qa-sendback-btn { border-color: rgba(255, 193, 7, 0.55); color: #ffe082; }
 
         /* Toast for new questions */
         .qa-toast {
@@ -1939,7 +1940,7 @@
 
     <script>window.MEGASHEEP_GRADING_EMBEDDED = true;</script>
     <script src="answer-match.js?v=2026-12-03T06-30-00"></script>
-    <script src="grading-board.js?v=2026-12-03T06-30-00"></script>
+    <script src="grading-board.js?v=2026-12-03T06-12-00"></script>
     <script>
         // Socket.IO connection
         let socket = null;
@@ -2314,8 +2315,9 @@
                             <div class="qa-meta">From <strong>${q.playerName}</strong> • ${new Date(q.at).toLocaleTimeString()}</div>
                             <div class="qa-question">${q.question}</div>
                             <div class="qa-reply-row">
-                                <input id="reply_${q.id}" type="text" placeholder="Type reply..." ${q.answered ? 'disabled' : ''} />
+                                <input id="reply_${q.id}" type="text" placeholder="Reply or send-back note (optional)..." ${q.answered ? 'disabled' : ''} />
                                 <button class="control-btn secondary" ${q.answered ? 'disabled' : ''} data-qid="${q.id}">Reply</button>
+                                <button class="control-btn secondary qa-sendback-btn" ${q.answered ? 'disabled' : ''} data-sendback="${q.id}" title="Return their answer for editing">Send back answer</button>
                                 <button class="control-btn small" data-ack="${q.id}">Mark done</button>
                             </div>
                         `;
@@ -2327,6 +2329,12 @@
                     btn.onclick = () => {
                         const id = btn.getAttribute('data-qid');
                         replyToQuestion(id);
+                    };
+                });
+                inbox.querySelectorAll('button[data-sendback]').forEach(btn => {
+                    btn.onclick = () => {
+                        const id = btn.getAttribute('data-sendback');
+                        sendBackFromQuestion(id);
                     };
                 });
                 // Bind mark-done buttons
@@ -2348,6 +2356,53 @@
                 socket.emit('hostAnswer', { gameCode: currentGame?.gameCode, targetSocketId: q.playerSocketId, targetPlayerName: q.playerName, answer: text });
                 q.answered = true;
                 renderQuestionsInbox();
+            }
+
+            function sendBackFromQuestion(id) {
+                const q = hostQuestions.find((x) => String(x.id) === String(id));
+                if (!q) return;
+                if (!currentGame?.gameCode) {
+                    showHostToast('Create or open a game first.', 'error');
+                    return;
+                }
+                const phase = currentGame.gameState;
+                if (phase !== 'grading' && phase !== 'playing') {
+                    showHostToast('Send-back only works while a question is live or being graded.', 'error');
+                    return;
+                }
+                const input = document.getElementById(`reply_${id}`);
+                const typed = (input?.value || '').trim();
+                const reason = typed || String(q.question || '').trim() || 'Please be more specific';
+                window.__qaLastSendBack = { id, playerName: q.playerName, fromQa: true };
+                const grading = window.MEGASheepGrading;
+                if (grading && typeof grading.sendBackPlayer === 'function') {
+                    const res = grading.sendBackPlayer(q.playerName, reason);
+                    if (res && res.ok === false && res.error === 'no-socket') return;
+                } else {
+                    socket.emit('hostRequestEdit', {
+                        gameCode: currentGame.gameCode,
+                        playerName: q.playerName,
+                        playerSocketId: q.playerSocketId,
+                        reason
+                    });
+                }
+            }
+
+            if (socket && !socket.__megasheepQaSendBackBound) {
+                socket.__megasheepQaSendBackBound = true;
+                socket.on('hostRequestEditResult', (result) => {
+                    const pending = window.__qaLastSendBack;
+                    if (!pending || !pending.fromQa) return;
+                    window.__qaLastSendBack = null;
+                    if (result && result.ok) {
+                        showHostToast(`Sent back ${result.playerName || pending.playerName}'s answer.`, 'success');
+                    } else if (result && !result.ok) {
+                        const why = result.reason === 'bad-phase'
+                            ? 'Send-back only works while a question is live or being graded.'
+                            : 'Could not send that answer back.';
+                        showHostToast(why, 'error');
+                    }
+                });
             }
 
             // Private player question to host (enqueue in inbox)
