@@ -42,8 +42,8 @@ body.player-app::before {
     inset: 0;
     z-index: 0;
     background:
-        linear-gradient(180deg, rgba(7, 16, 28, 0.22) 0%, rgba(7, 16, 28, 0.1) 36%, rgba(8, 18, 12, 0.2) 62%, rgba(5, 12, 8, 0.38) 100%),
-        url("sprites/pasture-night.jpg?v=2026-12-04T21-40-00") center bottom / cover no-repeat;
+        linear-gradient(180deg, rgba(7, 16, 28, 0.48) 0%, rgba(7, 16, 28, 0.28) 32%, rgba(8, 18, 12, 0.42) 58%, rgba(5, 12, 8, 0.68) 100%),
+        url("sprites/pasture-night.jpg?v=2026-12-04T15-42-00") center 38% / cover no-repeat;
     pointer-events: none;
 }
 
