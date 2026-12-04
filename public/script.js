@@ -2949,9 +2949,8 @@ const PLAYER_SUBMIT_FIELD = { left: 28, right: 72, top: 52, bottom: 90 };
 const PLAYER_SUBMIT_PADDOCK_GX = 210;
 let playerSubmitEweTimer = 0;
 const PLAYER_JOIN_SPOTS = [
-    { gx: 22, gy: 74 },
-    { gx: 48, gy: 83 },
-    { gx: 78, gy: 69 }
+    { gx: 26, gy: 78 },
+    { gx: 74, gy: 76 }
 ];
 
 function playerSubmitField() {

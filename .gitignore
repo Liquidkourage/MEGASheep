@@ -109,4 +109,11 @@ uploads/
 snapshots/
 
 # Local question library fallback (Postgres is canonical in production)
-data/ 
+data/
+
+# Personal notes and legacy CSS dumps (not shipped product)
+Megasheep archive.txt
+MEGASheep stream.txt
+old megasheep*.txt
+public/styles-old.css
+public/styles-backup.css 

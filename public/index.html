@@ -9,8 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=2026-11-23T08-55-00">
-    <link rel="stylesheet" href="player.css?v=2026-12-03T06-35-00">
+    <link rel="stylesheet" href="player.css?v=2026-12-04T15-35-00">
     <script src="/socket.io/socket.io.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/nosleep.js@0.12.0/dist/NoSleep.min.js"></script>
     <script>
@@ -35,9 +34,8 @@
         <!-- Join Game Screen (default active) -->
         <div id="joinGameScreen" class="screen active">
             <div class="player-grazers" aria-hidden="true">
-                <figure class="player-ewe" data-coat="1" style="--idle:.1s"><span class="player-ewe-art"><span class="player-ewe-strip"></span></span></figure>
-                <figure class="player-ewe" data-coat="2" style="--idle:.4s"><span class="player-ewe-art"><span class="player-ewe-strip"></span></span></figure>
-                <figure class="player-ewe" data-coat="3" style="--idle:.7s"><span class="player-ewe-art"><span class="player-ewe-strip"></span></span></figure>
+                <figure class="player-ewe" data-coat="2" style="--idle:.2s"><span class="player-ewe-art"><span class="player-ewe-strip"></span></span></figure>
+                <figure class="player-ewe" data-coat="3" style="--idle:.55s"><span class="player-ewe-art"><span class="player-ewe-strip"></span></span></figure>
             </div>
             <div class="screen-content">
                 <div class="player-masthead">
@@ -45,6 +43,7 @@
                     <p class="player-byline">by Liquid Kourage Entertainment</p>
                 </div>
                 <h2>Join the flock</h2>
+                <div id="lk-account-slot" class="player-lk-strip" hidden data-lk-name-field="#playerName"></div>
                 <div class="player-sign">
                     <img class="player-sign-art" src="sprites/player-plaque.png?v=2026-11-22T01-20-00" alt="">
                     <div class="player-sign-face">
@@ -52,7 +51,6 @@
                             <label for="gameCode">Game Code</label>
                             <input type="text" id="gameCode" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" required autocomplete="one-time-code" enterkeyhint="next" aria-describedby="playerJoinHint">
                         </div>
-                        <div id="lk-account-slot" hidden data-lk-name-field="#playerName"></div>
                         <div class="form-group">
                             <label for="playerName">Your name</label>
                             <input type="text" id="playerName" placeholder="Name on your nametag" required autocomplete="nickname" autocapitalize="words" maxlength="24" enterkeyhint="go">
@@ -268,7 +266,7 @@
     <script src="answer-match.js?v=2026-12-03T06-30-00"></script>
     <script src="player-submit.js?v=2026-11-23T21-20-00"></script>
     <script src="sheep-coat.js?v=2026-12-03T06-35-00"></script>
-    <script src="script.js?v=2026-12-03T06-35-00"></script>
+    <script src="script.js?v=2026-12-04T15-35-00"></script>
   <!-- Removed sticky player footer -->
 </body>
 </html>

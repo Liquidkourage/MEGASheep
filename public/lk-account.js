@@ -102,6 +102,7 @@
   }
 
   function ensureStyles() {
+    if (document.body && document.body.classList.contains('player-app')) return;
     if (document.getElementById('lk-account-styles')) return;
     var style = document.createElement('style');
     style.id = 'lk-account-styles';
