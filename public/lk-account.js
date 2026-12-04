@@ -128,15 +128,17 @@
     ensureStyles();
     slot.hidden = false;
     if (user) {
+      var canUseName = slot.getAttribute('data-lk-name-field') || slot.getAttribute('data-lk-first-name');
       slot.innerHTML =
-        '<p class="lk-note">Signed in as ' + escapeHtml(user.displayName) + '</p>' +
+        '<form data-lk-form="name">' +
+        '<label>Your name<input name="displayName" maxlength="80" required value="' + escapeHtml(user.displayName) + '"></label>' +
+        '<p class="lk-error" data-lk-error hidden></p>' +
         '<div class="lk-row">' +
-        (slot.getAttribute('data-lk-name-field') || slot.getAttribute('data-lk-first-name')
-          ? '<button type="button" data-lk-action="use">Use this name</button>'
-          : '') +
+        '<button type="submit">Save name</button>' +
+        (canUseName ? '<button type="button" data-lk-action="use">Use this name</button>' : '') +
         '<button type="button" data-lk-action="password">Change password</button>' +
         '<button type="button" data-lk-action="out">Sign out</button>' +
-        '</div>';
+        '</div></form>';
       return;
     }
     slot.innerHTML =
@@ -236,7 +238,12 @@
           password: String(data.get('password') || ''),
         };
         var path = '/v1/login';
-        if (mode === 'signup') {
+        var method = 'POST';
+        if (mode === 'name') {
+          path = '/v1/me';
+          method = 'PATCH';
+          body = { displayName: String(data.get('displayName') || '') };
+        } else if (mode === 'signup') {
           body.displayName = String(data.get('displayName') || '');
           path = '/v1/register';
         } else if (mode === 'forgot') {
@@ -251,7 +258,7 @@
         }
         setBusy(form, true);
         api(path, {
-          method: 'POST',
+          method: method,
           body: JSON.stringify(body),
         }).then(function (response) {
           if (mode === 'forgot' || mode === 'password') {
