@@ -1,0 +1,17 @@
+---
+description: Shared Liquid Kourage accounts for every login
+alwaysApply: true
+---
+
+# Shared Liquid Kourage accounts
+
+Any new or changed user login uses the shared account service at `accounts.liquidkourage.com`. One email and password works across Liquid Kourage games and Synapse.
+
+- Wire login, signup, password change, and password reset through that service. Use `LK_ACCOUNTS_URL`, `LK_ACCOUNTS_SERVICE_KEY`, and `LK_JWT_SECRET`. When any of those is missing, or the service is down, the app's existing local login still works.
+- The shared password is scrypt (`scrypt:<salt>:<hash>`). Keep a local password hash so a venue can still sign in during an outage. Link accounts when the typed password matches both hashes. A different password does not overwrite the first one and does not take over an existing local account.
+- Once linked, the shared password is the one that signs them in. After they change or reset it, the old password stops working and the local hash updates on the next successful sign-in.
+- Set the `lk_player` cookie by redeeming the one-time exchange code in the browser against `POST /v1/session`. Add the app's public origin to the account service CORS list.
+- Guest play stays available where the product already allows guests. Do not require an account to join a live game. TV and display screens do not get a login.
+- Host, producer, and admin powers stay in the app that owns them. The shared account is the person's email and password, not their staff role, membership, or payment.
+- Do not merge old guest or name-only history. Do not rename someone who is already in a room. A shared display name only fills an empty name field, or is used when they tap Use this name.
+- Do not put service keys, JWT secrets, or API keys in the repo or in client code.
