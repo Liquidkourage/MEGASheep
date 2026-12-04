@@ -31,6 +31,7 @@ const {
 } = require('./db');
 const recoverGames = require('./recover-games');
 const { persistGameArchive, playerNemesisReport } = require('./game-analytics');
+const lkAccounts = require('./lkAccounts');
 
 const fs = require('fs');
 const crypto = require('crypto');
@@ -674,7 +675,8 @@ class Game {
             score: this.scoresByStableId.get(playerIdentity) || 0,
             answers: [],
             isVirtual: !!options.isVirtual,
-            coat: coat || null
+            coat: coat || null,
+            lkAccountId: options.lkAccountId ? String(options.lkAccountId) : null
     });
         this.scores.set(socketId, this.scoresByStableId.get(playerIdentity) || 0);
         this.seenPlayerNames.add(playerName);
@@ -747,7 +749,8 @@ class Game {
                 score: cumulative,
                 answers: [],
                 isVirtual: wasVirtual,
-                coat: coat || null
+                coat: coat || null,
+                lkAccountId: (oldPlayer && oldPlayer.lkAccountId) ? String(oldPlayer.lkAccountId) : null
             });
             this.scores.set(newSocketId, cumulative);
             this.socketByStableId = this.socketByStableId || new Map();
@@ -1747,10 +1750,31 @@ function normalizeText(text) {
 
 // Routes
 app.get('/lk-config.js', (req, res) => {
-    const url = String(process.env.LK_ACCOUNTS_URL || '').trim().replace(/\/$/, '');
+    const rawUrl = String(process.env.LK_ACCOUNTS_URL || '').trim().replace(/\/$/, '');
+    const url = lkAccounts.accountsUrl() || rawUrl;
+    const useProxy = lkAccounts.isBridgeEnabled();
     res.type('application/javascript');
     res.set('Cache-Control', 'no-store');
-    res.send(`window.LK_ACCOUNTS_URL=${JSON.stringify(url)};`);
+    res.send(
+        `window.LK_ACCOUNTS_URL=${JSON.stringify(url)};` +
+        `window.LK_USE_API_PROXY=${JSON.stringify(useProxy)};`
+    );
+});
+
+app.get('/api/lk/public', (req, res) => {
+    res.json({
+        enabled: Boolean(lkAccounts.accountsUrl() || String(process.env.LK_ACCOUNTS_URL || '').trim()),
+        bridge: lkAccounts.isBridgeEnabled(),
+        lkAccountsUrl: lkAccounts.accountsUrl() || String(process.env.LK_ACCOUNTS_URL || '').trim().replace(/\/$/, ''),
+    });
+});
+
+app.use('/api/lk', (req, res, next) => {
+    if (req.method === 'GET' && req.path === '/public') return next();
+    if (!lkAccounts.isBridgeEnabled()) {
+        return res.status(404).json({ error: 'not_found', message: 'Accounts bridge is not configured' });
+    }
+    return lkAccounts.proxyToAccounts(req, res);
 });
 
 app.get('/health', async (req, res) => {
@@ -2795,8 +2819,13 @@ io.on('connection', (socket) => {
         attachHost(activeGames.get(requestedCode), 'gameCreated');
     });
 
+    function lkRequestFromSocket(sock) {
+        return { headers: { cookie: (sock && sock.handshake && sock.handshake.headers && sock.handshake.headers.cookie) || '' } };
+    }
+
     function joinPlayer(data) {
         const { gameCode, playerName, playerId, sheepCoat } = data || {};
+        const lkAccountId = lkAccounts.resolveAccountIdFromRequest(lkRequestFromSocket(socket));
         if (!gameCode || !playerName) {
             socket.emit('gameError', { message: 'Game code and player name are required' });
             return;
@@ -2830,7 +2859,7 @@ io.on('connection', (socket) => {
 
             const alreadyInGame = !!(priorByStable || priorByName);
             if (!alreadyInGame) {
-                game.addPlayer(socket.id, playerName, playerId || null, { coat: coatChoice });
+                game.addPlayer(socket.id, playerName, playerId || null, { coat: coatChoice, lkAccountId });
                 sbInsert(SB_TABLES.players, { game_code: gameCode, socket_id: socket.id, player_name: playerName, joined_at: sbNow() });
                 sbLogEvent(gameCode, 'player_joined', { playerName });
                 if (game.gameState === 'playing' && game.expectedResponders instanceof Set) {
@@ -2848,7 +2877,8 @@ io.on('connection', (socket) => {
                         name: playerName,
                         score: cumulative,
                         answers: [],
-                        coat: coatChoice || null
+                        coat: coatChoice || null,
+                        lkAccountId: lkAccountId || null
                     });
                     if (!game.scores.has(socket.id)) game.scores.set(socket.id, cumulative);
                 }
@@ -2857,6 +2887,11 @@ io.on('connection', (socket) => {
                     try { game.expectedResponders.add(socket.id); } catch(_) {}
                 }
                 sbLogEvent(gameCode, 'player_rebound', { playerName });
+            }
+
+            if (lkAccountId) {
+                const linked = game.players.get(socket.id);
+                if (linked) linked.lkAccountId = lkAccountId;
             }
 
             let editInfo = game.findPendingEdit(socket.id);

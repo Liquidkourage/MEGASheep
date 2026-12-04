@@ -11,7 +11,7 @@ const {
 
 function collectGamePlayers(game) {
     const out = new Map();
-    const add = (stableId, name, score) => {
+    const add = (stableId, name, score, lkAccountId) => {
         const id = String(stableId || '').trim();
         if (!id) return;
         const prev = out.get(id);
@@ -19,11 +19,13 @@ function collectGamePlayers(game) {
         const coat = game.coatsByStableId && typeof game.coatsByStableId.get === 'function'
             ? game.coatsByStableId.get(id)
             : null;
+        const lk = lkAccountId || prev?.lkAccountId || null;
         out.set(id, {
             playerId: id,
             playerName: String(name || prev?.playerName || id),
             finalScore: nextScore,
-            sheepCoat: coat != null ? Number(coat) : null
+            sheepCoat: coat != null ? Number(coat) : null,
+            lkAccountId: lk ? String(lk) : null
         });
     };
 
@@ -31,7 +33,7 @@ function collectGamePlayers(game) {
         for (const p of game.players.values()) {
             const stable = p.stableId || p.id;
             const cumulative = game.scoresByStableId && game.scoresByStableId.get(stable);
-            add(stable, p.name, cumulative != null ? cumulative : p.score);
+            add(stable, p.name, cumulative != null ? cumulative : p.score, p.lkAccountId);
         }
     }
     if (Array.isArray(game && game.standingsRoster)) {

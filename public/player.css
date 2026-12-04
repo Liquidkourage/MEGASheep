@@ -513,6 +513,61 @@ body.player-app #joinGameScreen .player-sign {
     margin-top: 8px;
 }
 
+body.player-app #joinGameScreen #lk-account-slot {
+    margin: 0 0 14px;
+    color: #f3e8d8;
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+body.player-app #joinGameScreen #lk-account-slot[hidden] {
+    display: none !important;
+}
+
+body.player-app #joinGameScreen #lk-account-slot label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+body.player-app #joinGameScreen #lk-account-slot input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 2px solid rgba(20, 12, 8, 0.35);
+    background: rgba(255, 252, 245, 0.92);
+    color: #1c1208;
+}
+
+body.player-app #joinGameScreen #lk-account-slot button {
+    font: inherit;
+    min-height: 44px;
+    min-width: 44px;
+    border: 2px solid rgba(20, 12, 8, 0.45);
+    border-radius: 999px;
+    padding: 10px 14px;
+    background: #1b4332;
+    color: #fef9ef;
+    cursor: pointer;
+}
+
+body.player-app #joinGameScreen #lk-account-slot .lk-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+body.player-app #joinGameScreen #lk-account-slot .lk-error {
+    color: #7f1d1d;
+    margin: 8px 0 0;
+    font-weight: 600;
+}
+
 .player-grazers,
 body.player-app .player-pasture {
     position: absolute;

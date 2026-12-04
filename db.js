@@ -91,6 +91,9 @@ async function initPostgres() {
             sheep_coat INT
         );
         ALTER TABLE player_accounts ADD COLUMN IF NOT EXISTS sheep_coat INT;
+        ALTER TABLE player_accounts ADD COLUMN IF NOT EXISTS lk_account_id TEXT;
+        CREATE INDEX IF NOT EXISTS player_accounts_lk_account_id
+            ON player_accounts (lk_account_id) WHERE lk_account_id IS NOT NULL;
         CREATE TABLE IF NOT EXISTS game_archives (
             game_code TEXT PRIMARY KEY,
             host_name TEXT,
@@ -454,15 +457,17 @@ async function persistGameArchiveRows(archive) {
             const sheepCoat = Number.isFinite(Number(player.sheepCoat))
                 ? Math.min(3, Math.max(1, Math.round(Number(player.sheepCoat))))
                 : null;
+            const lkAccountId = player.lkAccountId ? String(player.lkAccountId).trim() : null;
             await client.query(
-                `INSERT INTO player_accounts (player_id, display_name, first_seen_at, last_seen_at, games_played, sheep_coat)
-                 VALUES ($1, $2, $3, $3, $4, $5)
+                `INSERT INTO player_accounts (player_id, display_name, first_seen_at, last_seen_at, games_played, sheep_coat, lk_account_id)
+                 VALUES ($1, $2, $3, $3, $4, $5, $6)
                  ON CONFLICT (player_id) DO UPDATE SET
                     display_name = COALESCE(EXCLUDED.display_name, player_accounts.display_name),
                     last_seen_at = EXCLUDED.last_seen_at,
                     games_played = player_accounts.games_played + $4,
-                    sheep_coat = COALESCE(EXCLUDED.sheep_coat, player_accounts.sheep_coat)`,
-                [player.playerId, player.playerName, at, firstTimeInGame ? 1 : 0, sheepCoat]
+                    sheep_coat = COALESCE(EXCLUDED.sheep_coat, player_accounts.sheep_coat),
+                    lk_account_id = COALESCE(EXCLUDED.lk_account_id, player_accounts.lk_account_id)`,
+                [player.playerId, player.playerName, at, firstTimeInGame ? 1 : 0, sheepCoat, lkAccountId]
             );
             await client.query(
                 `INSERT INTO game_player_stats (game_code, player_id, player_name, final_score, points_lost_to_nemeses)

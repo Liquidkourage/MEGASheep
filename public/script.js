@@ -1331,6 +1331,7 @@ async function joinGame() {
     try {
         const response = await fetch('/api/join-game', {
             method: 'POST',
+            credentials: 'include',
             headers: {
                 'Content-Type': 'application/json',
             },

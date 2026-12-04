@@ -17,6 +17,14 @@
     return fromMeta.replace(/\/$/, '');
   }
 
+  function useApiProxy() {
+    return window.LK_USE_API_PROXY === true;
+  }
+
+  function isConfigured() {
+    return Boolean(useApiProxy() || accountsUrl());
+  }
+
   function emit() {
     var event;
     try {
@@ -31,9 +39,9 @@
   }
 
   function api(path, options) {
-    var url = accountsUrl();
-    if (!url) return Promise.reject(new Error('Accounts are not configured'));
-    return fetch(url + path, Object.assign({
+    var base = useApiProxy() ? '/api/lk' : accountsUrl();
+    if (!base) return Promise.reject(new Error('Accounts are not configured'));
+    return fetch(base + path, Object.assign({
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
     }, options || {}));
@@ -117,10 +125,9 @@
   }
 
   function render() {
-    var url = accountsUrl();
     var slot = document.getElementById(SLOT_ID);
     if (!slot) return;
-    if (!url) {
+    if (!isConfigured()) {
       slot.hidden = true;
       slot.innerHTML = '';
       return;
@@ -186,8 +193,7 @@
   }
 
   async function refresh() {
-    var url = accountsUrl();
-    if (!url) {
+    if (!isConfigured()) {
       user = null;
       render();
       return null;
