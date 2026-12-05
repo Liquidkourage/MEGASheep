@@ -8,7 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <title>MEGASheep Display</title>
     <link rel="stylesheet" href="styles.css?v=2026-11-18T14-00-00">
-    <link rel="stylesheet" href="display-tv.css?v=2026-12-03T06-22-00">
+    <link rel="stylesheet" href="display-tv.css?v=2026-12-05T14-20-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask-nibble.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/parade-banner.png?v=2026-11-19T23-20-00">
@@ -4463,17 +4463,93 @@
             return ball;
         }
 
+        const BANDIT_MOUTH = {
+            gait: [
+                { x: 80.6, y: 61.3 },
+                { x: 78.1, y: 56.3 },
+                { x: 79.4, y: 59.4 },
+                { x: 78.8, y: 56.9 }
+            ],
+            jump: [
+                { x: 80.6, y: 61.3 },
+                { x: 76.3, y: 58.8 },
+                { x: 76.3, y: 58.8 },
+                { x: 81.3, y: 53.8 },
+                { x: 81.3, y: 53.8 },
+                { x: 81.3, y: 53.8 },
+                { x: 81.3, y: 53.8 },
+                { x: 80.6, y: 61.3 },
+                { x: 80.6, y: 61.3 },
+                { x: 76.3, y: 58.8 },
+                { x: 80.6, y: 61.3 },
+                { x: 80.6, y: 61.3 }
+            ]
+        };
+
+        function banditSheetFrame(dog) {
+            const art = dog.querySelector('.tv-ewe-art');
+            const strip = dog.querySelector('.tv-ewe-strip');
+            const frames = dog.classList.contains('is-jumping') ? 12 : 4;
+            const artW = (art && art.offsetWidth) || 1;
+            const transform = strip ? getComputedStyle(strip).transform : '';
+            let tx = 0;
+            const match = transform && transform.match(/matrix(?:3d)?\(([^)]+)\)/);
+            if (match) {
+                const parts = match[1].split(',').map((n) => parseFloat(n));
+                tx = transform.startsWith('matrix3d') ? parts[12] : parts[4];
+            }
+            const index = Math.round(-(tx || 0) / artW);
+            if (!Number.isFinite(index)) return 0;
+            return Math.max(0, Math.min(frames - 1, index));
+        }
+
+        function banditMouthShift(dog, mouth, hopPx, scale) {
+            const chorus = document.getElementById('flockChorus');
+            const fieldW = (chorus && layoutW(chorus)) || TV_ART_W;
+            const fieldH = (chorus && layoutH(chorus)) || TV_ART_H;
+            const body = layoutW(dog) || 96;
+            const s = scale || parseFloat(dog.style.getPropertyValue('--s')) || 1;
+            const localX = dog.classList.contains('is-left') ? (1 - mouth.x / 100) : (mouth.x / 100);
+            const dx = (localX - 0.5) * body * s;
+            const dy = ((mouth.y / 100) - 0.72) * body * s + (hopPx || 0);
+            return { dx: dx / fieldW * 100, dy: dy / fieldH * 100 };
+        }
+
         function dogMouthStage(dog) {
             const p = currentEwePoint(dog);
             const hop = parseFloat(dog.style.getPropertyValue('--hop')) || 0;
-            const chorus = document.getElementById('flockChorus');
-            const fieldH = chorus ? layoutH(chorus) : TV_ART_H;
-            const hopGy = fieldH ? hop / fieldH * 100 : 0;
-            const left = dog.classList.contains('is-left');
-            return {
-                gx: p.x + (left ? -2.8 : 2.8),
-                gy: p.y - 4.1 + hopGy
-            };
+            const table = dog.classList.contains('is-jumping') ? BANDIT_MOUTH.jump : BANDIT_MOUTH.gait;
+            const mouth = table[banditSheetFrame(dog)] || table[0];
+            const shift = banditMouthShift(dog, mouth, hop);
+            return { gx: p.x + shift.dx, gy: p.y + shift.dy };
+        }
+
+        function syncHeldBall(dog) {
+            if (!dog || !dog.classList.contains('is-holding')) return;
+            const table = dog.classList.contains('is-jumping') ? BANDIT_MOUTH.jump : BANDIT_MOUTH.gait;
+            const index = banditSheetFrame(dog);
+            const mouth = table[index] || table[0];
+            const pos = table.length <= 1 ? 0 : (index / (table.length - 1)) * 100;
+            dog.style.setProperty('--mouth-x', mouth.x + '%');
+            dog.style.setProperty('--mouth-y', mouth.y + '%');
+            dog.style.setProperty('--frame-pos', pos + '%');
+        }
+
+        function holdBallInMouth(dog, ball) {
+            const art = dog.querySelector('.tv-ewe-art');
+            if (!art || !ball) return;
+            if (!art.querySelector('.tv-muzzle')) {
+                const muzzle = document.createElement('span');
+                muzzle.className = 'tv-muzzle';
+                muzzle.setAttribute('aria-hidden', 'true');
+                art.appendChild(muzzle);
+            }
+            art.insertBefore(ball, art.querySelector('.tv-ewe-strip'));
+            ball.classList.remove('is-loose');
+            ball.classList.add('is-caught', 'is-held');
+            ball.style.setProperty('--spin', '18deg');
+            dog.classList.add('is-holding');
+            syncHeldBall(dog);
         }
 
         function chaseTheBallOffstage(dog, gen) {
@@ -4489,17 +4565,16 @@
             const startX = here.x;
             const exitX = BANDIT_OFFSTAGE_X;
             const body = layoutW(dog) || 96;
-            const chorus = document.getElementById('flockChorus');
-            const fieldH = chorus ? layoutH(chorus) : TV_ART_H;
             const seconds = 2.35;
             const catchU = 0.46;
             const mix = (a, b, t) => a + (b - a) * t;
             const catchDogX = mix(startX, exitX, catchU);
             const catchDogY = mix(here.y, runY, Math.min(1, catchU / 0.14));
-            const hopGy = fieldH ? (-body * 0.82) / fieldH * 100 : -7;
+            const catchScale = pastureScale(catchDogY) * 1.06 * 1.12;
+            const mouthShift = banditMouthShift(dog, BANDIT_MOUTH.jump[4], -body * 0.82, catchScale);
             const throwTo = {
-                x: catchDogX - 2.8,
-                y: catchDogY - 4.1 + hopGy
+                x: catchDogX + mouthShift.dx,
+                y: catchDogY + mouthShift.dy
             };
             const throwFrom = {
                 x: Math.min(68, startX + 6.5),
@@ -4564,13 +4639,10 @@
                     placeBall(bx, by, heldSpin);
                     if (tBall >= 0.97 || (tBall > 0.86 && Math.hypot(bx - mouth.gx, by - mouth.gy) < 1.6)) {
                         caught = true;
-                        ball.classList.remove('is-loose');
-                        ball.classList.add('is-caught');
+                        holdBallInMouth(dog, ball);
                     }
                 }
-                if (caught && ball && ball.isConnected) {
-                    placeBall(mouth.gx, mouth.gy, heldSpin);
-                }
+                if (caught) syncHeldBall(dog);
                 if (u < 1) {
                     window.requestAnimationFrame(tick);
                     return;
