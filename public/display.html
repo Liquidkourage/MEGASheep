@@ -8,7 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <title>MEGASheep Display</title>
     <link rel="stylesheet" href="styles.css?v=2026-11-18T14-00-00">
-    <link rel="stylesheet" href="display-tv.css?v=2026-12-05T14-20-00">
+    <link rel="stylesheet" href="display-tv.css?v=2026-12-05T14-45-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask-nibble.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/parade-banner.png?v=2026-11-19T23-20-00">
@@ -4524,32 +4524,9 @@
             return { gx: p.x + shift.dx, gy: p.y + shift.dy };
         }
 
-        function syncHeldBall(dog) {
-            if (!dog || !dog.classList.contains('is-holding')) return;
-            const table = dog.classList.contains('is-jumping') ? BANDIT_MOUTH.jump : BANDIT_MOUTH.gait;
-            const index = banditSheetFrame(dog);
-            const mouth = table[index] || table[0];
-            const pos = table.length <= 1 ? 0 : (index / (table.length - 1)) * 100;
-            dog.style.setProperty('--mouth-x', mouth.x + '%');
-            dog.style.setProperty('--mouth-y', mouth.y + '%');
-            dog.style.setProperty('--frame-pos', pos + '%');
-        }
-
         function holdBallInMouth(dog, ball) {
-            const art = dog.querySelector('.tv-ewe-art');
-            if (!art || !ball) return;
-            if (!art.querySelector('.tv-muzzle')) {
-                const muzzle = document.createElement('span');
-                muzzle.className = 'tv-muzzle';
-                muzzle.setAttribute('aria-hidden', 'true');
-                art.appendChild(muzzle);
-            }
-            art.insertBefore(ball, art.querySelector('.tv-ewe-strip'));
-            ball.classList.remove('is-loose');
-            ball.classList.add('is-caught', 'is-held');
-            ball.style.setProperty('--spin', '18deg');
+            if (ball && ball.parentNode) ball.remove();
             dog.classList.add('is-holding');
-            syncHeldBall(dog);
         }
 
         function chaseTheBallOffstage(dog, gen) {
@@ -4642,7 +4619,7 @@
                         holdBallInMouth(dog, ball);
                     }
                 }
-                if (caught) syncHeldBall(dog);
+                if (caught) dog.classList.add('is-holding');
                 if (u < 1) {
                     window.requestAnimationFrame(tick);
                     return;

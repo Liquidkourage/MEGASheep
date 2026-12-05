@@ -1501,43 +1501,6 @@ html, body {
     filter: drop-shadow(0 3px 0 rgba(20, 16, 8, 0.22));
 }
 
-.tv-dog.is-holding .tv-ewe-strip {
-    z-index: 1;
-}
-
-.tv-dog.is-holding .tv-herd-ball.is-held {
-    left: var(--mouth-x, 80%);
-    top: var(--mouth-y, 60%);
-    width: 17%;
-    height: auto;
-    aspect-ratio: 1;
-    margin: 0;
-    transform: translate(-50%, -50%);
-    z-index: 2;
-    filter: none;
-}
-
-.tv-dog.is-holding .tv-muzzle {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    pointer-events: none;
-    background-repeat: no-repeat;
-    background-position: var(--frame-pos, 0%) 0;
-    -webkit-mask-image: radial-gradient(circle at var(--mouth-x, 80%) var(--mouth-y, 60%), transparent 0 6.2%, #000 7% 13.5%, transparent 14.6%);
-    mask-image: radial-gradient(circle at var(--mouth-x, 80%) var(--mouth-y, 60%), transparent 0 6.2%, #000 7% 13.5%, transparent 14.6%);
-}
-
-.tv-dog.is-holding:not(.is-jumping) .tv-muzzle {
-    background-image: url("sprites/dog-01-gait.png?v=2026-11-21T19-35-00");
-    background-size: 400% 100%;
-}
-
-.tv-dog.is-holding.is-jumping .tv-muzzle {
-    background-image: url("sprites/dog-01-jump.png?v=2026-11-21T16-30-00");
-    background-size: 1200% 100%;
-}
-
 .tv-herd-ball-art {
     display: block;
     width: 100%;
@@ -1763,6 +1726,17 @@ html, body {
     width: 1200%;
     background-image: url("sprites/dog-01-jump.png?v=2026-11-21T16-30-00");
     animation: eweJump 0.52s steps(12, jump-none) 1;
+}
+
+.tv-dog.is-holding.is-walking .tv-ewe-strip,
+.tv-play .tv-dog.is-holding.is-walking .tv-ewe-strip {
+    background-image: url("sprites/dog-01-gait-carry.png?v=2026-12-05T14-45-00");
+}
+
+.tv-dog.is-holding.is-jumping .tv-ewe-strip,
+.tv-play .tv-dog.is-holding.is-jumping .tv-ewe-strip,
+.tv-play .tv-dog.is-holding.is-jumping.is-walking .tv-ewe-strip {
+    background-image: url("sprites/dog-01-jump-carry.png?v=2026-12-05T14-45-00");
 }
 
 .tv-dog.is-yipping:not(.is-walking):not(.is-jumping) .tv-ewe-strip,
