@@ -1730,13 +1730,13 @@ html, body {
 
 .tv-dog.is-holding.is-walking .tv-ewe-strip,
 .tv-play .tv-dog.is-holding.is-walking .tv-ewe-strip {
-    background-image: url("sprites/dog-01-gait-carry.png?v=2026-12-05T14-45-00");
+    background-image: url("sprites/dog-01-gait-carry.png?v=2026-12-05T14-55-00");
 }
 
 .tv-dog.is-holding.is-jumping .tv-ewe-strip,
 .tv-play .tv-dog.is-holding.is-jumping .tv-ewe-strip,
 .tv-play .tv-dog.is-holding.is-jumping.is-walking .tv-ewe-strip {
-    background-image: url("sprites/dog-01-jump-carry.png?v=2026-12-05T14-45-00");
+    background-image: url("sprites/dog-01-jump-carry.png?v=2026-12-05T14-55-00");
 }
 
 .tv-dog.is-yipping:not(.is-walking):not(.is-jumping) .tv-ewe-strip,

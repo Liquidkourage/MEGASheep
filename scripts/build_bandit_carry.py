@@ -77,20 +77,19 @@ def carry_frame(frame, ball):
         return frame.copy()
     tan, left, top, right, bottom, color = found
     h, w = src.shape[:2]
-    height = max(1, bottom - top)
     ink = (src[:, :, 3] > 160) & (src[:, :, 0] < 48) & (src[:, :, 1] < 48) & (src[:, :, 2] < 48)
-    lip = top + max(5, int(height * 0.30))
     xx = np.arange(w)[None, :]
     yy = np.arange(h)[:, None]
-    lower = (yy > lip) & (xx >= left - 2) & (xx <= right + 3) & (yy < bottom + 6)
+    ball_d = 22
+    ball_left = int(right - int(ball_d * 0.55))
+    ball_top = int(top + 10)
+    lip = ball_top + 3
+    lower = (yy > lip) & (xx >= left - 2) & (xx <= right + 3) & (yy < bottom + 8)
     clear = lower & (tan | (ink & dilate(tan, 2)))
     painted = src.copy()
     painted[clear] = 0
 
-    ball_d = max(22, int(height * 1.35))
     ball_img = ball.resize((ball_d, ball_d), Image.Resampling.LANCZOS)
-    ball_left = int(right - ball_d * 0.66)
-    ball_top = int(lip - ball_d * 0.16)
     out = Image.fromarray(painted)
     out.alpha_composite(ball_img, (ball_left, ball_top))
 
@@ -104,11 +103,11 @@ def carry_frame(frame, ball):
     draw.ellipse((jx0, jy0, jx1, jy1), fill=fill)
     draw.arc((jx0 - 1, jy0, jx1 + 1, jy1 + 1), start=8, end=172, fill=(20, 16, 18, 255), width=2)
     jaw_px = np.array(jaw)
-    jaw_px[: ball_top + int(ball_d * 0.72)] = 0
+    jaw_px[: ball_top + int(ball_d * 0.78)] = 0
     out.alpha_composite(Image.fromarray(jaw_px))
 
     arr = np.array(out)
-    snout = (yy <= lip) & (xx >= left - 8) & (xx <= right + 6) & (src[:, :, 3] > 20)
+    snout = (yy <= lip) & (xx >= left - 8) & (xx <= right + 8) & (src[:, :, 3] > 20)
     arr[snout] = src[snout]
     return Image.fromarray(arr)
 
