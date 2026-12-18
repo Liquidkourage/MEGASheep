@@ -8,7 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <title>MEGASheep Display</title>
     <link rel="stylesheet" href="styles.css?v=2026-11-18T14-00-00">
-    <link rel="stylesheet" href="display-tv.css?v=2026-12-05T14-55-00">
+    <link rel="stylesheet" href="display-tv.css?v=2026-12-17T19-55-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask-nibble.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/sign-bite-mask.png?v=2026-11-19T01-05-00">
     <link rel="preload" as="image" href="sprites/parade-banner.png?v=2026-11-19T23-20-00">
@@ -41,9 +41,13 @@
     </style>
     <script>
         (function () {
-            var w = window.innerWidth || 1920;
-            var h = window.innerHeight || 1080;
-            document.documentElement.style.setProperty('--tv-fit', String(Math.min(w / 1920, h / 1080)));
+            var view = window.visualViewport;
+            var w = (view && view.width) || window.innerWidth || 1920;
+            var h = (view && view.height) || window.innerHeight || 1080;
+            var root = document.documentElement.style;
+            root.setProperty('--tv-fit', String(Math.min(w / 1920, h / 1080)));
+            root.setProperty('--tv-view-w', w + 'px');
+            root.setProperty('--tv-view-h', h + 'px');
         })();
     </script>
     <!-- Fonts -->
@@ -664,14 +668,25 @@
         const TV_ART_W = 1920;
         const TV_ART_H = 1080;
 
+        function tvViewSize() {
+            const view = window.visualViewport;
+            return {
+                w: (view && view.width) || window.innerWidth || TV_ART_W,
+                h: (view && view.height) || window.innerHeight || TV_ART_H
+            };
+        }
+
         function tvFitScale() {
-            const w = window.innerWidth || TV_ART_W;
-            const h = window.innerHeight || TV_ART_H;
-            return Math.min(w / TV_ART_W, h / TV_ART_H);
+            const view = tvViewSize();
+            return Math.min(view.w / TV_ART_W, view.h / TV_ART_H);
         }
 
         function fitTvCanvas() {
-            document.documentElement.style.setProperty('--tv-fit', String(tvFitScale()));
+            const view = tvViewSize();
+            const root = document.documentElement.style;
+            root.setProperty('--tv-fit', String(tvFitScale()));
+            root.setProperty('--tv-view-w', `${view.w}px`);
+            root.setProperty('--tv-view-h', `${view.h}px`);
         }
 
         function tvW(n) {
@@ -901,9 +916,9 @@
             // Prevent any possible overflow on the main container
             const displayScreen = document.getElementById('displayScreen');
             if (displayScreen) {
-                displayScreen.style.overflow = 'hidden !important';
-                displayScreen.style.height = '100vh';
-                displayScreen.style.width = '100vw';
+                displayScreen.style.overflow = 'hidden';
+                displayScreen.style.height = '100%';
+                displayScreen.style.width = '100%';
                 displayScreen.style.boxSizing = 'border-box';
             }
         }

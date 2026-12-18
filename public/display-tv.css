@@ -69,8 +69,9 @@ html, body {
 
     position: fixed !important;
     inset: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
     overflow: hidden !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -107,8 +108,8 @@ html, body {
     min-height: var(--tv-art-h);
     margin: 0 !important;
     transform: translate(
-        calc((100vw - (var(--tv-art-w) * var(--tv-fit, 1))) / 2),
-        calc((100vh - (var(--tv-art-h) * var(--tv-fit, 1))) / 2)
+        calc((var(--tv-view-w, 100vw) - (var(--tv-art-w) * var(--tv-fit, 1))) / 2),
+        calc((var(--tv-view-h, 100vh) - (var(--tv-art-h) * var(--tv-fit, 1))) / 2)
     ) scale(var(--tv-fit, 1));
     transform-origin: top left;
 }
@@ -1313,19 +1314,6 @@ html, body {
         width 1.8s ease-out;
 }
 
-@container flock (min-width: 0px) {
-    .tv-ewe {
-        left: 0;
-        top: 0;
-        transform: translate3d(calc(var(--gx) * 1cqi), calc(var(--gy) * 1cqb), 0) translate(-50%, -72%) translateY(calc(var(--hop, 0) * 1px)) scale(var(--s, 1));
-        transition:
-            --gx var(--walk, 4s) linear,
-            --gy var(--walk, 4s) linear,
-            --s var(--walk, 4s) linear,
-            width 1.8s ease-out;
-    }
-}
-
 .tv-ewe::after {
     content: "";
     position: absolute;
@@ -1523,11 +1511,10 @@ html, body {
     min-width: 0;
     aspect-ratio: 1 / 1;
     overflow: hidden;
-    overflow: clip;
-    overflow-clip-margin: 0;
     contain: paint;
     isolation: isolate;
     clip-path: inset(0);
+    transform: translateZ(0);
 }
 
 .tv-dog.is-yipping .tv-ewe-art {
@@ -2583,25 +2570,6 @@ html, body {
     height: calc(30 * var(--vh));
     transform: translate(-14%, -100%) rotate(var(--tilt, 0.4deg));
     transform-origin: 14% 100%;
-}
-
-@container parade (min-width: 0px) {
-    .tv-banner {
-        left: 0;
-        top: 0;
-        transform: translate3d(calc(var(--mx, 50) * 1cqi), calc(var(--my, 79) * 1cqb), 0) translate(-50%, -58%) rotate(var(--tilt, 0deg));
-        transition:
-            --mx var(--walk, 0s) linear,
-            --my var(--walk, 0s) linear;
-    }
-
-    .tv-banner.is-cloth {
-        transform: translate3d(calc(var(--mx, 50) * 1cqi), calc(var(--my, 79) * 1cqb), 0) translate(-50%, calc(-100% - calc(18 * var(--vh)))) rotate(var(--tilt, 0deg));
-    }
-
-    .tv-banner.is-pennant {
-        transform: translate3d(calc(var(--mx, 50) * 1cqi), calc(var(--my, 79) * 1cqb), 0) translate(-14%, -100%) rotate(var(--tilt, 0.4deg));
-    }
 }
 
 .tv-banner.is-parade-wait {
